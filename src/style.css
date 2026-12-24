@@ -1,4 +1,4 @@
-:root{color-scheme:light dark;--bg:light-dark(#eef2f3,#14201f);--panel:light-dark(#fff,#1c2b2a);--ink:light-dark(#14302d,#e3efed);--accent:light-dark(#00695c,#5fd3c0);--line:light-dark(#c5d3d1,#33494700)}
+:root{color-scheme:light dark;--bg:light-dark(#eef2f3,#14201f);--panel:light-dark(#fff,#1c2b2a);--ink:light-dark(#14302d,#e3efed);--accent:light-dark(#00695c,#5fd3c0);--line:light-dark(#c5d3d1,#334947)}
 *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 system-ui,sans-serif}
 .app{display:grid;grid-template-columns:230px 1fr;height:100dvh}
 nav{overflow:auto;padding:16px;background:var(--panel)}nav strong{font-size:20px;color:var(--accent)}
