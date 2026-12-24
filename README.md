@@ -1,5 +1,5 @@
 # FormatDeck
-Kumpulan 15 formatter dan viewer yang berjalan sepenuhnya di browser.
+Kumpulan 26 formatter dan viewer yang berjalan sepenuhnya di browser.
 
     npm install
     npm run dev
@@ -7,4 +7,4 @@ Kumpulan 15 formatter dan viewer yang berjalan sepenuhnya di browser.
 
 Menambah tool: tambahkan satu entri di `src/tools.ts`.
 
-Belum ada: sisa tool di rancangan (diagram, diff, regex, dekoder sertifikat, dll.), PWA, share via URL, favorit.
+Belum ada: cURL ke kode, Docker ke Compose, dekoder sertifikat, header email, SSH builder, PWA, share via URL.

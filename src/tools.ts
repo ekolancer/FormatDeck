@@ -38,3 +38,30 @@ run:s=>{const m=s.trim().match(/^(\d+)\.(\d+)\.(\d+)\.(\d+)\/(\d+)$/);if(!m||m.s
 const p=+m[5],a=m.slice(1,5).reduce((n,x)=>n*256+ +x,0),mask=p?(~0<<(32-p))>>>0:0,net=(a&mask)>>>0,bc=(net|~mask)>>>0,edge=p>=31
 return `Netmask: ${ip(mask)}\nWildcard: ${ip(~mask>>>0)}\nNetwork: ${ip(net)}\nBroadcast: ${p>=31?'-':ip(bc)}\nRentang host: ${ip(edge?net:net+1)} - ${ip(edge?bc:bc-1)}\nJumlah host: ${edge?2**(32-p):2**(32-p)-2}`}},
 ]
+
+const add=(id:string,cat:string,name:string,sample:string,run:Tool['run'],view?:'html')=>tools.push({id,cat,name,sample,run,view})
+const words=(s:string)=>s.replace(/([a-z0-9])([A-Z])/g,'$1 $2').split(/[^\p{L}\p{N}]+/u).filter(Boolean).map(w=>w.toLowerCase())
+const cap=(w:string)=>w.charAt(0).toUpperCase()+w.slice(1)
+
+add('case','Dokumen','Case Converter','format deck tools',s=>{const w=words(s),p=w.map(cap).join('');return `UPPER: ${s.toUpperCase()}\nTitle: ${w.map(cap).join(' ')}\ncamelCase: ${p.charAt(0).toLowerCase()+p.slice(1)}\nsnake_case: ${w.join('_')}\nkebab-case: ${w.join('-')}\n\nKata: ${s.split(/\s+/).filter(Boolean).length}, karakter: ${s.length}`})
+add('diff','Dokumen','Text Diff','satu\ndua\n=====\nsatu\ntiga',s=>{const parts=s.split(/^=====$/m);if(parts.length!==2)throw Error('Pisahkan dua teks dengan satu baris =====')
+const [a,b]=parts.map(x=>x.replace(/^\n|\n$/g,'').split('\n'));if(a.length*b.length>4e6)throw Error('Teks terlalu panjang')
+const L=Array.from({length:a.length+1},()=>new Array<number>(b.length+1).fill(0))
+for(let i=a.length-1;i>=0;i--)for(let j=b.length-1;j>=0;j--)L[i][j]=a[i]===b[j]?L[i+1][j+1]+1:Math.max(L[i+1][j],L[i][j+1])
+const o:string[]=[];let i=0,j=0;while(i<a.length||j<b.length){if(i<a.length&&a[i]===b[j]){o.push('  '+a[i++]);j++}else if(j>=b.length||(i<a.length&&L[i+1][j]>=L[i][j+1]))o.push('- '+a[i++]);else o.push('+ '+b[j++])}return o.join('\n')})
+add('latex','Dokumen','LaTeX Renderer','\\sum_{i=1}^{n} i = \\frac{n(n+1)}{2}',async s=>(await import('katex')).default.renderToString(s,{displayMode:true,output:'mathml'}),'html')
+add('mermaid','Dokumen','Mermaid Diagram','graph LR\n  A[Input] --> B[Parser] --> C[Preview]',async s=>{const m=(await import('mermaid')).default;m.initialize({startOnLoad:false,securityLevel:'strict'});return (await m.render('m'+Date.now(),s)).svg},'html')
+add('regex','Dev','Regex Tester','/(\\w+)@(\\w+)/g\nbudi@contoh sari@kantor',s=>{const [head,...rest]=s.split('\n');const m=head.match(/^\/(.*)\/([a-z]*)$/);if(!m)throw Error('Baris pertama: /pola/flag')
+return new Promise<string>((ok,no)=>{const url=URL.createObjectURL(new Blob(['onmessage=e=>{const [p,f,t]=e.data;try{const r=new RegExp(p,f.includes("g")?f:f+"g");postMessage({v:[...t.matchAll(r)].map((x,i)=>i+1+". "+x[0]+" (posisi "+x.index+") grup: "+JSON.stringify(x.slice(1))).join("\\n")||"Tidak ada yang cocok"})}catch(err){postMessage({e:err.message})}}']))
+const w=new Worker(url),done=()=>{clearTimeout(t);w.terminate();URL.revokeObjectURL(url)},t=setTimeout(()=>{done();no(Error('Regex terlalu lama (>1 detik), periksa backtracking'))},1000)
+w.onmessage=e=>{done();e.data.e?no(Error(e.data.e)):ok(e.data.v)};w.postMessage([m[1],m[2],rest.join('\n')])})})
+add('ts','Dev','JSON ke TypeScript','{"id":1,"user":{"name":"Budi"},"tags":["a"]}',s=>{const type=(v:unknown):string=>v===null?'null':Array.isArray(v)?`(${[...new Set(v.map(type))].join(' | ')||'unknown'})[]`:typeof v==='object'?`{ ${Object.entries(v).map(([k,x])=>`${JSON.stringify(k)}: ${type(x)}`).join('; ')} }`:typeof v;return 'type Root = '+type(JSON.parse(s))})
+add('url','Dev','URL & HTML Entities','a=1&b=<halo dunia>',s=>{let d='(tidak valid)';try{d=decodeURIComponent(s)}catch{}return `URL encode:\n${encodeURIComponent(s)}\n\nURL decode:\n${d}\n\nHTML entities:\n${esc(s)}`})
+add('invisible','Dev','Karakter Tersembunyi','halo\u200b dunia\t!',s=>JSON.stringify(s).replace(/[\u00a0\u200b-\u200f\u2028\u2029\ufeff]/g,c=>'\\u'+c.charCodeAt(0).toString(16).padStart(4,'0')))
+add('color','Dev','Kontras Warna','#18B879\n#08140F',s=>{const c=s.match(/#[0-9a-f]{6}\b/gi);if(!c||c.length<2)throw Error('Masukkan dua warna #RRGGBB')
+const lum=(h:string)=>[1,3,5].reduce((t,i,k)=>{const v=parseInt(h.slice(i,i+2),16)/255;return t+[.2126,.7152,.0722][k]*(v<=.04045?v/12.92:((v+.055)/1.055)**2.4)},0)
+const [x,y]=[lum(c[0]),lum(c[1])].sort((a,b)=>b-a),r=(x+.05)/(y+.05);return `Rasio: ${r.toFixed(2)}:1\nAA teks normal: ${r>=4.5?'lolos':'gagal'}\nAAA teks normal: ${r>=7?'lolos':'gagal'}`})
+add('env','Ops','.env ke .env.example','DB_HOST=localhost\nDB_PASSWORD=rahasia\nDB_HOST=db',s=>{const keys=s.split('\n').map(l=>l.match(/^\s*(?:export\s+)?([A-Za-z_]\w*)\s*=/)?.[1]).filter((k):k is string=>!!k);const dup=[...new Set(keys.filter((k,i)=>keys.indexOf(k)!==i))];return [...new Set(keys)].sort().map(k=>k+'=').join('\n')+(dup.length?`\n\n# Duplikat: ${dup.join(', ')}`:'')})
+add('spf','Jaringan','SPF / DMARC Explainer','v=spf1 include:_spf.google.com ip4:192.0.2.1 ~all',s=>{const t=s.trim();if(/^v=DMARC1/i.test(t))return t.split(';').map(x=>x.trim()).filter(Boolean).join('\n')
+if(!/^v=spf1/i.test(t))throw Error('Awali dengan v=spf1 atau v=DMARC1');const p=t.split(/\s+/).slice(1),n=p.filter(x=>/^[+~?-]?(include:|a\b|mx\b|ptr\b|exists:)|^redirect=/.test(x)).length
+const q:Record<string,string>={'-':'tolak','~':'softfail','?':'netral','+':'izinkan'};return p.map(x=>`${x}  →  ${q[x[0]]??'izinkan'}`).join('\n')+`\n\nDNS lookup langsung: ${n} (batas 10, include bersarang belum dihitung)`})
