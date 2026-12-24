@@ -1,6 +1,16 @@
 @import "tailwindcss";
-@theme{--color-canvas:#0E1116;--color-panel:#151A22;--color-hover:#1C232E;--color-line:#27303F;--color-ink:#E6EDF5;--color-muted:#8E9BAD;--color-accent:#18B879;--font-sans:'Plus Jakarta Sans',system-ui,sans-serif;--font-mono:'JetBrains Mono',ui-monospace,monospace}
-:root{color-scheme:dark}
-body{@apply bg-canvas text-ink font-sans}
-@layer components{.btn{@apply inline-block cursor-pointer rounded-md border border-line px-4 py-2 hover:brightness-125}}
-:focus-visible{outline:2px solid #5E8BFF;outline-offset:2px}
+@theme{--color-canvas:#ffffff;--color-panel:#f7f9fc;--color-hover:#eef2f8;--color-line:#e3e8ee;--color-ink:#0a2540;--color-muted:#516173;--color-accent:#0b7a52;--font-sans:'Plus Jakarta Sans',system-ui,sans-serif;--font-mono:'JetBrains Mono',ui-monospace,monospace}
+:root{color-scheme:light;scrollbar-width:thin;scrollbar-color:#c6d0dd transparent}
+body{@apply bg-canvas text-ink font-sans antialiased}
+h1,h2{text-wrap:balance}
+::selection{background:#cdeee0}
+textarea{caret-color:#0b7a52;tab-size:2}
+@layer components{
+.btn{@apply inline-flex items-center gap-2 cursor-pointer rounded-md border border-line bg-white px-3 py-1.5 font-medium shadow-xs transition-colors hover:bg-hover}
+.primary{@apply border-accent bg-accent text-white hover:bg-[#09664a]}
+.kbd{@apply rounded border border-line bg-panel px-1.5 font-mono text-[11px] text-muted}
+.pane{@apply flex h-[48dvh] min-w-0 flex-col overflow-hidden rounded-[10px] border border-line bg-white shadow-sm focus-within:border-[#9fb0c6] md:h-full}
+.bar{@apply flex h-9 shrink-0 items-center justify-between border-b border-line bg-panel px-3 text-xs font-medium tabular-nums text-muted}
+.grid-bg{background-image:linear-gradient(#eef1f6 1px,transparent 1px),linear-gradient(90deg,#eef1f6 1px,transparent 1px);background-size:40px 40px}
+}
+:focus-visible{outline:2px solid #3b5bdb;outline-offset:2px}
