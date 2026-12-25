@@ -70,6 +70,26 @@ button:active:not(:disabled),a[href]:active{transform:translateY(1px)}
 .workspace-gutter{color:var(--color-muted)}
 .workspace-menu{max-width:200px;min-height:44px;background:var(--color-panel);color:var(--color-ink);border:1px solid var(--color-line);border-radius:var(--radius-control);padding:8px}
 .workspace-menu-label{display:flex;align-items:center;gap:12px;color:var(--color-muted);font-size:12px}
+.workspace-settings{display:flex;flex-wrap:wrap;align-items:center;gap:12px 24px;border-bottom:1px solid var(--color-line);padding:8px 16px 12px}
+.workspace-settings legend{padding-top:8px;font-size:12px;color:var(--color-muted)}
+.workspace-settings label{display:flex;align-items:center;flex-wrap:wrap;gap:8px;font-size:12px}
+.workspace-settings select{min-height:44px;max-width:100%;border:1px solid var(--color-line);border-radius:var(--radius-control);background:var(--color-canvas);padding:8px 12px;color:var(--color-ink)}
+.settings-checkbox{min-height:44px;cursor:pointer}
+.settings-checkbox input{width:20px;height:20px;accent-color:var(--color-accent);cursor:pointer}
+.file-hint{display:flex;flex-wrap:wrap;justify-content:space-between;gap:8px;padding:12px 16px;color:var(--color-muted);font-size:12px}
+.file-hint [role=status]{color:var(--color-link);overflow-wrap:anywhere}
+.file-error{padding:12px 16px;background:var(--color-danger-surface);color:var(--color-danger);font-size:13px;overflow-wrap:anywhere}
+.workspace-panes{position:relative}
+.workspace-panes.is-dragging{outline:2px dashed var(--color-link);outline-offset:-8px;background:var(--color-hover)}
+.wa-toolbar{display:flex;flex-wrap:wrap;gap:8px;padding:8px;border-bottom:1px solid var(--color-line)}
+.wa-toolbar button{font-size:12px}
+.input-error{padding:16px;overflow:auto;line-height:1.8;overflow-wrap:anywhere}
+.input-error .btn{margin-top:16px;color:var(--color-ink)}
+.replace-dialog{margin:auto;width:min(480px,92vw);padding:24px}
+.replace-dialog h2{font-size:18px;font-weight:700}
+.replace-dialog p{margin-block:16px;color:var(--color-muted);line-height:1.8;overflow-wrap:anywhere}
+.replace-dialog>div{display:flex;flex-wrap:wrap;justify-content:end;gap:12px}
+@media(min-width:768px){.workspace-editor .pane{height:auto;min-height:240px}.workspace-editor .workspace-panes{overflow:auto}}
 @media(min-width:768px){.workspace-menu-label{display:none}}
 
 .landing-page{

@@ -76,4 +76,6 @@ Concise, confident, implementation-focused.
 - WhatsApp content and color-tool swatches retain their domain colors; they are output examples, not competing brand accents.
 - Inputs and actions must provide at least 44px touch areas; catalog filters use `aria-pressed`, loading results use `aria-busy`, dialogs provide a visible close control and Escape support.
 - Empty, processing, invalid-input, disabled-copy, and copy-feedback states must remain legible. Mobile editors must retain tool access through the native select.
+- Editor settings must use visible labels and native selects/checks; file import must expose loading and rejection feedback, preserve input on failure, and confirm overwriting edited input. The replacement dialog must autofocus Batal and support Escape. File inputs accept one UTF-8 file up to 5 MiB.
+- WhatsApp formatting actions must preserve textarea selection and return focus. Parser diagnostics must show sourced locations with a focus-and-select action; copy/download must be disabled while results are stale or processing.
 - This polish keeps ENERGY 2 / RHYTHM 2 / MOTION 1: hero, live demo, showcase, catalog, and workflow retain their approved order. Motion remains short interaction feedback with a reduced-motion override.

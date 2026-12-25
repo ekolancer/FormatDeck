@@ -22,6 +22,9 @@ Mengumpulkan tool pemrosesan teks dalam satu aplikasi browser. Pengunjung memili
 - Pencarian tool tersedia lewat tombol dan Ctrl/Cmd+K. Favorit disimpan di localStorage.
 - Polish yang disetujui mencakup landing page `/` dan editor formatter. Keduanya mengikuti font Inter, hitam netral, serta aksen biru dari `DESIGN.md`; fungsi tool dan navigasi hash dipertahankan.
 - Bahasa antarmuka Indonesia; nama tool dan sintaks kode mempertahankan istilah aslinya.
+- Impor satu file UTF-8 hingga 5 MiB lewat picker atau drag-and-drop, konfirmasi penggantian input, dan unduh hasil sesuai format tool.
+- Pengaturan JSON/YAML/SQL/Case Converter, toolbar seleksi WhatsApp, dan lokasi error JSON/YAML disetujui pengguna.
+- Tidak menambah draft lokal, riwayat input, PWA/offline, atau tool baru. Input dan pengaturan bersifat sementara di memori.
 
 ## Brand Commitments
 

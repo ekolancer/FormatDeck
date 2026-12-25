@@ -1,0 +1,99 @@
+import {useEffect,useRef,useState,type DragEvent} from 'react'
+import type {Tool} from './tools'
+import {defaultSettings,processTool,errorDetails,formatSelection,MAX_FILE_BYTES,decodeTextFile,outputFile,type Settings} from './processing'
+
+type Issue=ReturnType<typeof errorDetails>
+export function Workspace({tool,fav,toggle}:{tool:Tool;fav:boolean;toggle:()=>void}){
+  const [input,setInput]=useState(tool.sample),[settings,setSettings]=useState<Settings>({...defaultSettings})
+  const [result,setResult]=useState<{source:string;settings:Settings;out:string;issue?:Issue}|null>(null)
+  const [notice,setNotice]=useState(''),[fileError,setFileError]=useState(''),[reading,setReading]=useState(false),[dragging,setDragging]=useState(false)
+  const [pending,setPending]=useState<{text:string;name:string}|null>(null)
+  const textarea=useRef<HTMLTextAreaElement>(null),gutter=useRef<HTMLPreElement>(null),picker=useRef<HTMLInputElement>(null),confirm=useRef<HTMLDialogElement>(null)
+  const revision=useRef(0),readId=useRef(0),dirty=useRef(false),mounted=useRef(true),dragDepth=useRef(0)
+  const busy=Boolean(input.trim())&&(!result||result.source!==input||result.settings!==settings)
+  const out=!busy&&input.trim()?result?.out??'':''
+  const issue=!busy&&input.trim()?result?.issue:undefined
+  useEffect(()=>{mounted.current=true;return()=>{mounted.current=false;readId.current++}},[])
+  useEffect(()=>{
+    if(!input.trim())return
+    let live=true
+    const timer=setTimeout(()=>{processTool(tool,input,settings).then(out=>{if(live)setResult({source:input,settings,out})}).catch(error=>{if(live)setResult({source:input,settings,out:'',issue:errorDetails(error,input)})})},200)
+    return()=>{live=false;clearTimeout(timer)}
+  },[input,settings,tool])
+  useEffect(()=>{if(pending&&!confirm.current?.open)confirm.current?.showModal()},[pending])
+  const change=(text:string)=>{
+    if(new TextEncoder().encode(text).byteLength>MAX_FILE_BYTES){setFileError('Input melebihi batas 5 MiB. Input sebelumnya tetap disimpan.');return false}
+    revision.current++;dirty.current=true;setInput(text);setNotice('');setFileError('');return true
+  }
+  const applyFile=(text:string,name:string)=>{change(text);setNotice('File '+name+' dibuka.')}
+  const openFiles=async(files:FileList|File[])=>{
+    const id=++readId.current,startRevision=revision.current
+    setFileError('');setNotice('')
+    if(files.length!==1){setReading(false);setFileError('Pilih satu file teks UTF-8 setiap kali impor.');return}
+    const file=files[0]
+    if(file.size>MAX_FILE_BYTES){setReading(false);setFileError('File melebihi batas 5 MiB. Input tidak diubah.');return}
+    setReading(true)
+    try{
+      const text=decodeTextFile(new Uint8Array(await file.arrayBuffer()))
+      if(!mounted.current||id!==readId.current)return
+      if(revision.current!==startRevision||dirty.current)setPending({text,name:file.name})
+      else applyFile(text,file.name)
+    }catch(error){if(mounted.current&&id===readId.current)setFileError(error instanceof Error?error.message:'File tidak dapat dibaca. Input tidak diubah.')}
+    finally{if(mounted.current&&id===readId.current)setReading(false)}
+  }
+  const drop=(event:DragEvent)=>{event.preventDefault();dragDepth.current=0;setDragging(false);if(event.dataTransfer.files.length)void openFiles(event.dataTransfer.files)}
+  const copy=async()=>{try{await navigator.clipboard.writeText(tool.id==='wa'?input:out);if(mounted.current)setNotice('Hasil disalin')}catch{if(mounted.current)setFileError('Clipboard tidak tersedia. Pilih hasil dan salin manual.')}}
+  const download=()=>{
+    setFileError('')
+    let url=''
+    try{
+      const metadata=outputFile(tool.id),content=tool.id==='wa'?input:out
+      url=URL.createObjectURL(new Blob([content],{type:metadata.mime}))
+      const link=document.createElement('a');link.href=url;link.download='formatdeck-'+tool.id+'.'+metadata.extension;document.body.append(link);link.click();link.remove()
+      setTimeout(()=>URL.revokeObjectURL(url),1000);setNotice('Unduhan hasil dimulai.')
+    }catch{if(url)URL.revokeObjectURL(url);setFileError('Unduhan gagal dibuat. Salin hasil atau coba kembali.')}
+  }
+  const mark=(kind:Parameters<typeof formatSelection>[3])=>{
+    const el=textarea.current;if(!el)return
+    const next=formatSelection(input,el.selectionStart,el.selectionEnd,kind)
+    if(change(next.text))requestAnimationFrame(()=>{el.focus();el.setSelectionRange(next.start,next.end)})
+  }
+  const locate=()=>{
+    const el=textarea.current;if(!el||issue?.offset===undefined)return
+    el.focus();el.setSelectionRange(issue.offset,Math.min(input.length,issue.offset+1))
+    el.scrollTop=Math.max(0,((issue.line??1)-3)*24);if(gutter.current)gutter.current.scrollTop=el.scrollTop
+  }
+  const update=<K extends keyof Settings>(key:K,value:Settings[K])=>{setSettings(current=>({...current,[key]:value}));setNotice('')}
+  const lines=input.split('\n').length,body='min-h-0 flex-1 overflow-auto p-3 font-mono text-[13px] leading-6'
+  return <main className="workspace-editor flex min-w-0 flex-1 flex-col bg-panel">
+    <header className="workspace-header flex flex-wrap items-center gap-2 border-b border-line px-4 py-3 text-sm">
+      <div className="mr-auto"><h1 className="text-lg font-bold tracking-tight">{tool.name}</h1><p className="text-xs text-muted">{tool.cat}</p></div>
+      <button className="btn" aria-pressed={fav} onClick={toggle}>{fav?'Lepas pin':'Pin'}</button>
+      <button className="btn" onClick={()=>{change(tool.sample)}}>Contoh</button>
+      <button className="btn" onClick={()=>{change('')}}>Hapus</button>
+      <button className="btn" onClick={()=>picker.current?.click()} disabled={reading}>Buka file</button>
+      <button className="btn" disabled={!out||busy||reading} onClick={download}>Unduh hasil</button>
+      <button className="btn primary" disabled={!out||busy||reading} onClick={copy}>Salin hasil</button>
+      <input ref={picker} type="file" tabIndex={-1} hidden aria-label="File teks UTF-8" onChange={event=>{if(event.target.files?.length)void openFiles(event.target.files);event.target.value=''}}/>
+    </header>
+    {['json','yaml','sql','case'].includes(tool.id)&&<fieldset className="workspace-settings"><legend>Pengaturan {tool.name}</legend>
+      {['json','yaml','sql'].includes(tool.id)&&<label>Indentasi<select value={settings.indent} onChange={e=>update('indent',e.target.value as Settings['indent'])}><option value="2">2 spasi</option><option value="4">4 spasi</option>{tool.id!=='yaml'&&<option value="tab">Tab</option>}</select></label>}
+      {tool.id==='json'&&<label className="settings-checkbox"><input type="checkbox" checked={settings.minify} onChange={e=>update('minify',e.target.checked)}/>Minify JSON</label>}
+      {tool.id==='sql'&&<><label>Dialek SQL<select value={settings.dialect} onChange={e=>update('dialect',e.target.value as Settings['dialect'])}>{['postgresql','mysql','sqlite','tsql','sql'].map(value=><option key={value} value={value}>{value==='tsql'?'Transact-SQL':value==='sql'?'SQL standar':value==='postgresql'?'PostgreSQL':value==='mysql'?'MySQL':'SQLite'}</option>)}</select></label><label>Keyword<select value={settings.keywordCase} onChange={e=>update('keywordCase',e.target.value as Settings['keywordCase'])}><option value="upper">UPPERCASE</option><option value="lower">lowercase</option><option value="preserve">Pertahankan</option></select></label></>}
+      {tool.id==='case'&&<label>Format teks<select value={settings.textCase} onChange={e=>update('textCase',e.target.value as Settings['textCase'])}><option value="all">Semua format</option><option value="upper">UPPERCASE</option><option value="lower">lowercase</option><option value="title">Title Case</option><option value="camel">camelCase</option><option value="snake">snake_case</option><option value="kebab">kebab-case</option></select></label>}
+    </fieldset>}
+    <div className="file-hint"><span>{reading?'Membaca file…':'Buka atau jatuhkan satu file teks UTF-8, maksimum 5 MiB. Input tidak disimpan sebagai draft.'}</span><span role="status">{notice}</span></div>
+    {fileError&&<p role="alert" className="file-error">{fileError}</p>}
+    <div className={'workspace-panes grid min-h-0 flex-1 gap-3 p-3 md:grid-cols-2'+(dragging?' is-dragging':'')} onDragEnter={event=>{if(event.dataTransfer.types.includes('Files')){event.preventDefault();dragDepth.current++;setDragging(true)}}} onDragOver={event=>{if(event.dataTransfer.types.includes('Files')){event.preventDefault();event.dataTransfer.dropEffect='copy'}}} onDragLeave={()=>{dragDepth.current=Math.max(0,dragDepth.current-1);if(!dragDepth.current)setDragging(false)}} onDrop={drop}>
+      <div className="pane"><div className="bar"><label htmlFor="workspace-input">Input</label><span>{lines} baris, {input.length} karakter</span></div>
+        {tool.id==='wa'&&<div role="group" aria-label="Format teks WhatsApp" className="wa-toolbar">{([['bold','Tebal'],['italic','Miring'],['strike','Coret'],['mono','Monospace'],['quote','Kutipan']] as const).map(([kind,label])=><button key={kind} className="btn" onClick={()=>mark(kind)}>{label}</button>)}</div>}
+        <div className="flex min-h-0 flex-1"><pre ref={gutter} aria-hidden className="workspace-gutter select-none overflow-hidden border-r border-line px-2 py-3 text-right font-mono text-[13px] leading-6">{Array.from({length:Math.min(lines,5000)},(_,i)=>i+1).join('\n')}</pre>
+          <textarea ref={textarea} id="workspace-input" aria-label="Input" aria-invalid={Boolean(issue)} aria-describedby={issue?'input-error':undefined} wrap="off" spellCheck={false} placeholder="Tempel atau ketik di sini" className={body+' min-w-0 resize-none whitespace-pre'} value={input} onChange={event=>{change(event.target.value)}} onScroll={event=>{if(gutter.current)gutter.current.scrollTop=event.currentTarget.scrollTop}}/>
+        </div></div>
+      <div className="pane" aria-busy={busy}><div className="bar"><span>Hasil</span><span role="status" className="workspace-status">{busy?'Memproses input…':issue?'Input tidak valid':out?'Siap':''}</span></div>
+        {busy?<p className={body+' text-muted'}>Menyiapkan hasil. Input tetap bisa diedit.</p>:issue?<div id="input-error" role="alert" className="workspace-error input-error"><p>{issue.message}</p>{issue.line!==undefined&&<p>Baris {issue.line}, kolom {issue.column}</p>}{issue.offset!==undefined&&<button className="btn" onClick={locate}>Temukan error di input</button>}</div>:!out?<p className={body+' text-muted'}>Hasil muncul di sini.</p>:tool.view?<iframe width="640" height="480" title="Pratinjau" sandbox={tool.id==='html'?'allow-scripts':''} srcDoc={out} className="workspace-preview min-h-0 w-full flex-1"/>:<pre aria-label="Hasil teks" className={body+' whitespace-pre-wrap break-words'}>{out}</pre>}
+      </div>
+    </div>
+    <dialog ref={confirm} className="tool-dialog replace-dialog" aria-labelledby="replace-title" onCancel={()=>setPending(null)} onClose={()=>setPending(null)}><h2 id="replace-title">Ganti input yang sudah diedit?</h2><p>File <strong>{pending?.name}</strong> akan mengganti input saat ini. Input sebelumnya akan hilang.</p><div><button className="btn" autoFocus onClick={()=>{confirm.current?.close();setPending(null)}}>Batal</button><button className="btn primary" onClick={()=>{if(pending)applyFile(pending.text,pending.name);confirm.current?.close();setPending(null)}}>Ganti input</button></div></dialog>
+  </main>
+}
