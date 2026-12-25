@@ -1,4 +1,4 @@
-import {Component,useEffect,useRef,useState,type ReactNode} from 'react'
+import {Component,useEffect,useRef,useState,type CSSProperties,type ReactNode} from 'react'
 import {createRoot} from 'react-dom/client'
 import {tools,type Tool} from './tools'
 import {Workspace} from './Workspace'
@@ -8,6 +8,14 @@ import './style.css'
 
 const cats=[...new Set(tools.map(t=>t.cat))]
 const load=():string[]=>{try{return JSON.parse(localStorage.getItem('fav')??'[]')}catch{return []}}
+const glyphs=['run','wait','done','run','wait','run','done','wait','run','done'] as const
+const dots=[[0,0],[0,1],[0,2],[1,2],[2,2],[2,1],[2,0],[1,0],[1,1]] as const
+function Field(){
+  const [positions,setPositions]=useState<{x:number;y:number}[]>([])
+  const [phases]=useState(()=>glyphs.map(()=>`${-Math.random()*2.4}s`))
+  useEffect(()=>{const place=()=>{const width=innerWidth;setPositions(glyphs.map((_,i)=>{const segment=Math.floor(i/2);const x=width*(i%2===0 ? .06+(segment%2)*.08 : .82-(segment%2)*.08);return{x:Math.round(x/24)*24,y:Math.round((innerHeight*(segment+1)/(Math.ceil(glyphs.length/2)+1))/24)*24}}))};place();addEventListener('resize',place);return()=>removeEventListener('resize',place)},[])
+  return <div className="field" aria-hidden="true"><div className="field-glow"/><div className="field-grid"/>{glyphs.map((kind,i)=><div key={i} className={`pixel-glyph ${kind}`} style={{left:positions[i]?.x??0,top:positions[i]?.y??0,'--phase':phases[i]} as CSSProperties}>{dots.map(([row,col])=><b key={`${row}-${col}`} style={{left:col*24,top:row*24} as CSSProperties}/>)}</div>)}</div>
+}
 
 class Boundary extends Component<{children:ReactNode},{bad:boolean}>{
   state={bad:false};static getDerivedStateFromError(){return{bad:true}}
@@ -25,8 +33,9 @@ function App(){
   const link=(t:Tool)=><a key={t.id} href={'#'+t.id} aria-current={t===tool?'page':undefined} className="tool-nav-link block rounded-md px-2 py-1 text-sm hover:bg-hover">{t.name}</a>
   const group=(title:string,list:Tool[])=>list.length>0&&<section key={title}><h2 className="mb-1 mt-4 px-2 text-sm font-bold">{title}</h2>{list.map(link)}</section>
   return <div className={tool?'workspace-page':'landing-page'}>
+    <Field/>
     <header className={tool?'workspace-header absolute inset-x-0 top-0 z-20 flex h-14 items-center justify-between border-b border-line px-4':'landing-header'}>
-      <a href="#" className={tool?'inline-flex min-h-11 items-center font-bold tracking-tight':'landing-brand'}>FormatDeck<span className={tool?'hidden':'brand-suffix'}> / tools</span></a>
+      <a href="#" className={tool?'workspace-brand inline-flex min-h-11 items-center font-bold tracking-tight':'landing-brand'}><span>Format</span><span className="brand-deck">Deck</span><span className={tool?'hidden':'brand-suffix'}> / tools</span></a>
       <nav aria-label="Navigasi utama" className={tool?'':'landing-nav'}>
         {!tool&&<button className="catalog-nav" onClick={()=>document.getElementById('katalog')?.scrollIntoView()}>Katalog tool</button>}
         <button className={tool?'btn text-sm text-muted':'landing-search'} onClick={()=>{setQ('');dlg.current?.showModal()}}>Cari tool <kbd className="kbd">Ctrl K</kbd></button>
