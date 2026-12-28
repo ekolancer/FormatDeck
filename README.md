@@ -21,6 +21,15 @@ Komponen landing: `src/Hero.tsx` (hero dan demo), `src/main.tsx` (navigasi dan s
 
 Editor ada di `src/Workspace.tsx`; routing pemrosesan ada di `src/processing.ts`, Web Worker module di `src/processing.worker.ts`, dan klien serta ambang worker di `src/processing-client.ts`. JSON/YAML/SQL/CSV/Base64 dengan input minimal 64 KiB memakai worker; Text Diff memakai worker mulai 40.000 sel kerja atau input 64 KiB. Input lebih kecil diproses langsung. Worker dihentikan saat input berubah atau proses dibatalkan, dengan batas waktu 30 detik. Input tetap di editor dan tidak disimpan sebagai draft. Parser dimuat sesuai kebutuhan. Base64 memproses byte per blok; Text Diff memakai matriks satu blok typed array yang dibatasi 4 juta sel. Regex tetap memakai worker dan timeout tersendiri.
 
+## Privasi dan deployment
+
+- Pratinjau default memblokir skrip, sumber jaringan, dan navigasi tautan. Salin dan unduh tetap memakai hasil asli, bukan dokumen pratinjau.
+- HTML Sandbox dapat menjalankan JavaScript setelah pengguna memilih **Jalankan JavaScript**. Izin direset saat input berubah. Aktifkan hanya untuk dokumen tepercaya: skrip tetap dapat menavigasi iframe-nya sendiri. Menjalankan skrip atau membuka hasil unduhan sebagai halaman terpisah tidak memberi jaminan privasi yang sama dengan pratinjau default.
+- Font Inter dan JetBrains Mono dilayani lokal dengan lisensi SIL OFL di [`public/fonts`](./public/fonts). Aplikasi tidak memasang telemetri input/hasil.
+- Cloudflare Workers Static Assets dan Pages membaca [`public/_headers`](./public/_headers) dari hasil build. Deploy seluruh `dist/`, termasuk `_headers` dan `preview/index.html`. Jika respons dibuat oleh skrip Worker, terapkan header di skrip tersebut. CSP halaman utama tidak mengizinkan JavaScript inline. Dokumen perantara `/preview/` punya kebijakan terpisah; konten pengguna dijalankan hanya di iframe anak tanpa akses same-origin.
+- CI menguji build produksi di Chromium dengan header yang sama: `npm run build`, `npx playwright install chromium`, lalu `npm run test:browser`. Simulasi lokal tidak membuktikan konfigurasi edge.
+- Sebelum promosi, uji CSP dalam mode `Content-Security-Policy-Report-Only` di deployment staging dengan contoh sintetis tanpa endpoint pelaporan. Lalu uji header final pada `/` dan `/preview/` di staging dan produksi; pastikan hanya `/preview/` yang mengizinkan skrip inline dan boleh di-embed oleh aplikasi. Aktifkan HSTS di pengaturan domain hanya setelah semua endpoint yang tercakup dipastikan siap untuk HTTPS.
+
 Menambah tool: tambahkan satu entri di `src/tools.ts`.
 
 Belum ada: cURL ke kode, Docker ke Compose, dekoder sertifikat, header email, SSH builder, PWA, share via URL.

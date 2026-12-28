@@ -1,6 +1,7 @@
 import {useEffect,useRef,useState} from 'react'
 import * as THREE from 'three'
 import {tools,type Tool} from './tools'
+import {htmlPreviewDocument,staticPreviewMarkup} from './preview'
 
 function WorkspaceDepth(){
   const host=useRef<HTMLDivElement>(null)
@@ -91,7 +92,7 @@ export function ProductShowcase(){
       <WorkspaceDepth/>
       <div className="scene-panel scene-nav"><div className="scene-panel-head">Tool workspace <span>Daftar tool</span></div><ul>{categories.map(category=><li key={category}>{category}</li>)}</ul></div>
       <div className="scene-panel scene-editor"><div className="scene-panel-head">{selected.name} <span>Input</span></div><pre>{selected.sample}</pre></div>
-      <div className="scene-panel scene-result" aria-busy={preview.loading}><div className="scene-panel-head">Hasil preview <span>Browser lokal</span></div>{preview.loading?<p role="status">Memuat preview…</p>:preview.error?<p role="alert">{preview.error}</p>:<iframe title={'Hasil preview '+selected.name} loading="lazy" width="560" height="180" sandbox="" srcDoc={'<!doctype html><html lang="id"><head><meta charset="utf-8"><style>body{margin:0;padding:16px;color:#173027;font:14px/1.7 system-ui,sans-serif;overflow-wrap:anywhere}h1{font-size:22px;margin:0 0 12px}table{border-collapse:collapse;width:100%}th,td{border:1px solid #a7b8ac;padding:6px;text-align:left}blockquote{margin:8px 0;padding-left:8px}code{font-family:monospace}</style></head><body>'+preview.html+'</body></html>'}/>}</div>
+      <div className="scene-panel scene-result" aria-busy={preview.loading}><div className="scene-panel-head">Hasil preview <span>Browser lokal</span></div>{preview.loading?<p role="status">Memuat preview…</p>:preview.error?<p role="alert">{preview.error}</p>:<iframe title={'Hasil preview '+selected.name} loading="lazy" width="560" height="180" sandbox="" referrerPolicy="no-referrer" srcDoc={htmlPreviewDocument('<style>body{margin:0;padding:16px;color:#173027;font:14px/1.7 system-ui,sans-serif;overflow-wrap:anywhere}h1{font-size:22px;margin:0 0 12px}table{border-collapse:collapse;width:100%}th,td{border:1px solid #a7b8ac;padding:6px;text-align:left}blockquote{margin:8px 0;padding-left:8px}code{font-family:monospace}</style>'+staticPreviewMarkup(preview.html))}/>}</div>
     </div>
   </section>
 }

@@ -2,12 +2,14 @@ import {useEffect,useRef,useState,type DragEvent} from 'react'
 import type {Tool} from './tools'
 import {defaultSettings,processTool,errorDetails,formatSelection,MAX_FILE_BYTES,decodeTextFile,outputFile,type Settings} from './processing'
 import {processInWorker,shouldUseWorker} from './processing-client'
+import {htmlPreviewDocument,staticPreviewMarkup} from './preview'
 
 type Issue=ReturnType<typeof errorDetails>
 type Result={source:string;settings:Settings;out:string;issue?:Issue;warning?:string;cancelled?:boolean}
 export function Workspace({tool,fav,toggle}:{tool:Tool;fav:boolean;toggle:()=>void}){
   const [input,setInput]=useState(tool.sample),[settings,setSettings]=useState<Settings>({...defaultSettings})
-  const [result,setResult]=useState<Result|null>(null)
+  const [result,setResult]=useState<Result|null>(null),[htmlScripts,setHtmlScripts]=useState(false)
+  const loadedPreviews=useRef(new WeakSet<HTMLIFrameElement>())
   const [notice,setNotice]=useState(''),[fileError,setFileError]=useState(''),[reading,setReading]=useState(false),[dragging,setDragging]=useState(false)
   const [pending,setPending]=useState<{text:string;name:string}|null>(null)
   const textarea=useRef<HTMLTextAreaElement>(null),gutter=useRef<HTMLPreElement>(null),picker=useRef<HTMLInputElement>(null),confirm=useRef<HTMLDialogElement>(null)
@@ -33,7 +35,7 @@ export function Workspace({tool,fav,toggle}:{tool:Tool;fav:boolean;toggle:()=>vo
   useEffect(()=>{if(pending&&!confirm.current?.open)confirm.current?.showModal()},[pending])
   const change=(text:string)=>{
     if(new TextEncoder().encode(text).byteLength>MAX_FILE_BYTES){setFileError('Input melebihi batas 5 MiB. Input sebelumnya tetap disimpan.');return false}
-    revision.current++;dirty.current=true;setInput(text);setNotice('');setFileError('');return true
+    revision.current++;dirty.current=true;setHtmlScripts(false);setInput(text);setNotice('');setFileError('');return true
   }
   const applyFile=(text:string,name:string)=>{change(text);setNotice('File '+name+' dibuka.')}
   const openFiles=async(files:FileList|File[])=>{
@@ -74,6 +76,11 @@ export function Workspace({tool,fav,toggle}:{tool:Tool;fav:boolean;toggle:()=>vo
     el.scrollTop=Math.max(0,((issue.line??1)-3)*24);if(gutter.current)gutter.current.scrollTop=el.scrollTop
   }
   const update=<K extends keyof Settings>(key:K,value:Settings[K])=>{setSettings(current=>({...current,[key]:value}));setNotice('')}
+  const runPreview=(frame:HTMLIFrameElement)=>{
+    if(loadedPreviews.current.has(frame))return
+    loadedPreviews.current.add(frame)
+    frame.contentWindow?.postMessage(htmlPreviewDocument(out,true),location.origin)
+  }
   const lines=input.split('\n').length,body='min-h-0 flex-1 overflow-auto p-3 font-mono text-[13px] leading-6'
   return <main className="workspace-editor flex min-w-0 flex-1 flex-col bg-panel">
     <header className="workspace-header flex flex-wrap items-center gap-2 border-b border-line px-4 py-3 text-sm">
@@ -102,7 +109,7 @@ export function Workspace({tool,fav,toggle}:{tool:Tool;fav:boolean;toggle:()=>vo
           <textarea ref={textarea} id="workspace-input" aria-label="Input" aria-invalid={Boolean(issue)} aria-describedby={issue?'input-error':undefined} wrap="off" spellCheck={false} placeholder="Tempel atau ketik di sini" className={body+' min-w-0 resize-none whitespace-pre'} value={input} onChange={event=>{change(event.target.value)}} onScroll={event=>{if(gutter.current)gutter.current.scrollTop=event.currentTarget.scrollTop}}/>
         </div></div>
       <div className="pane" aria-busy={busy}><div className="bar"><span>Hasil</span><span role="status" className="workspace-status">{busy?'Memproses input…':issue?'Input tidak valid':result?.cancelled?'Proses dibatalkan':out?'Siap':''}</span></div>
-        {busy?<p className={body+' text-muted'}>Menyiapkan hasil. Input tetap bisa diedit.</p>:issue?<div id="input-error" role="alert" className="workspace-error input-error"><p>{issue.message}</p>{issue.line!==undefined&&<p>Baris {issue.line}, kolom {issue.column}</p>}{issue.offset!==undefined&&<button className="btn" onClick={locate}>Temukan error di input</button>}</div>:result?.cancelled?<p role="status" className={body+' text-muted'}>Proses dibatalkan. Input tetap tersedia; ubah input untuk mencoba lagi.</p>:!out?<p className={body+' text-muted'}>Hasil muncul di sini.</p>:<>{warning&&<p role="status" className="file-hint">{warning}</p>}{tool.view?<iframe width="640" height="480" title="Pratinjau" sandbox={tool.id==='html'?'allow-scripts':''} srcDoc={out} className="workspace-preview min-h-0 w-full flex-1"/>:<pre aria-label="Hasil teks" className={body+' whitespace-pre-wrap break-words'}>{out}</pre>}</>}
+        {busy?<p className={body+' text-muted'}>Menyiapkan hasil. Input tetap bisa diedit.</p>:issue?<div id="input-error" role="alert" className="workspace-error input-error"><p>{issue.message}</p>{issue.line!==undefined&&<p>Baris {issue.line}, kolom {issue.column}</p>}{issue.offset!==undefined&&<button className="btn" onClick={locate}>Temukan error di input</button>}</div>:result?.cancelled?<p role="status" className={body+' text-muted'}>Proses dibatalkan. Input tetap tersedia; ubah input untuk mencoba lagi.</p>:!out?<p className={body+' text-muted'}>Hasil muncul di sini.</p>:<>{warning&&<p role="status" className="file-hint">{warning}</p>}{tool.id==='html'&&<label className="file-hint"><input type="checkbox" checked={htmlScripts} onChange={event=>setHtmlScripts(event.target.checked)}/>Jalankan JavaScript. Aktifkan hanya untuk HTML yang dipercaya: skrip dapat menavigasi pratinjau ke situs lain.</label>}{tool.view?(htmlScripts&&tool.id==='html'?<iframe key="scripts" onLoad={event=>runPreview(event.currentTarget)} width="640" height="480" title="Pratinjau" referrerPolicy="no-referrer" src="/preview/" className="workspace-preview min-h-0 w-full flex-1"/>:<iframe key="static" width="640" height="480" title="Pratinjau" sandbox="" referrerPolicy="no-referrer" srcDoc={htmlPreviewDocument(staticPreviewMarkup(out))} className="workspace-preview min-h-0 w-full flex-1"/>):<pre aria-label="Hasil teks" className={body+' whitespace-pre-wrap break-words'}>{out}</pre>}</>}
       </div>
     </div>
     <dialog ref={confirm} className="tool-dialog replace-dialog" aria-labelledby="replace-title" onCancel={()=>setPending(null)} onClose={()=>setPending(null)}><h2 id="replace-title">Ganti input yang sudah diedit?</h2><p>File <strong>{pending?.name}</strong> akan mengganti input saat ini. Input sebelumnya akan hilang.</p><div><button className="btn" autoFocus onClick={()=>{confirm.current?.close();setPending(null)}}>Batal</button><button className="btn primary" onClick={()=>{if(pending)applyFile(pending.text,pending.name);confirm.current?.close();setPending(null)}}>Ganti input</button></div></dialog>

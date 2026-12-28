@@ -51,12 +51,12 @@ Tahap 2–4 bisa berjalan paralel setelah tes dasar tersedia. Sebelum rilis, uji
 
 ## 3. Keamanan dan privasi
 
-- [ ] Inventarisasi header aktual pada deployment pratinjau dan produksi. Konfigurasi hosting belum dapat disimpulkan dari repository. Evaluasi CSP, `frame-ancestors`, `X-Content-Type-Options`, `Referrer-Policy`, `Permissions-Policy` dan HSTS setelah cakupan HTTPS terkonfirmasi.
-- [ ] Pisahkan kebijakan halaman utama dari konten `srcDoc`. Pertahankan sandbox tanpa akses same-origin. Blokir pemuatan sumber eksternal oleh konten preview secara default. Untuk HTML, usulkan JavaScript nonaktif sampai pengguna memilih menjalankannya; minta persetujuan karena perilaku saat ini mengizinkan skrip.
-- [ ] Uji CSP dalam mode pelaporan di staging sebelum penegakan. Gunakan konten sintetis dan jangan kirim cuplikan input dalam laporan. Verifikasi worker Regex, parser dinamis, Mermaid, KaTeX, Markdown, HTML, salin dan unduh.
-- [ ] Gunakan font lokal berlisensi sesuai atau font sistem. Validasi struktur favorit dari penyimpanan lokal. Pastikan pesan diagnostik, URL dan log tidak menyimpan isi file atau hasil. Tinjau pembaruan dependensi lewat CI.
+- [x] Pisahkan CSP halaman utama dan pratinjau. Pratinjau default memblokir skrip, sumber jaringan, serta navigasi tautan. JavaScript HTML hanya berjalan setelah persetujuan per input, di iframe tanpa akses same-origin.
+- [x] Sajikan font lokal berlisensi SIL OFL. Validasi favorit sebagai ID tool; input dan hasil tidak masuk ke URL, penyimpanan, atau telemetri aplikasi. Aktifkan pembaruan dependensi dan pin GitHub Actions ke commit.
+- [x] Uji build produksi di Chromium dengan simulasi header Pages dan input sintetis. Verifikasi request jaringan, pemrosesan Regex dan JSON dengan worker, pratinjau Markdown/WhatsApp/LaTeX/Mermaid/HTML, salin, unduh, serta pemulihan favorit tidak valid.
+- [ ] Verifikasi header respons setelah build Phase 3 terpasang di Cloudflare Workers. Uji CSP Report-Only di staging tanpa endpoint pelaporan, lalu ulangi smoke test dengan kebijakan final. Aktifkan HSTS hanya setelah cakupan HTTPS terkonfirmasi.
 
-**Lulus jika:** tes jaringan tidak menemukan permintaan eksternal yang dipicu konten preview dengan pengaturan default. Input tidak tersimpan setelah sesi. Header aktual diverifikasi pada respons deployment, bukan hanya berkas konfigurasi.
+**Status:** implementasi dan verifikasi lokal selesai. Cek 28 Desember 2026: [deployment FormatDeck](https://formatdeck.eko-lancer.workers.dev/) masih menyajikan build lama tanpa CSP; `/preview/` menyajikan landing, bukan dokumen perantara. Verifikasi edge menunggu deploy Phase 3.
 
 ## 4. Muatan awal dan rendering
 

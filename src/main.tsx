@@ -7,7 +7,13 @@ import {ProductShowcase,ToolCatalog,WorkflowSection} from './LandingSections'
 import './style.css'
 
 const cats=[...new Set(tools.map(t=>t.cat))]
-const load=():string[]=>{try{return JSON.parse(localStorage.getItem('fav')??'[]')}catch{return []}}
+const load=():string[]=>{
+  try{
+    const stored:unknown=JSON.parse(localStorage.getItem('fav')??'[]')
+    if(Array.isArray(stored))return [...new Set(stored.filter((id):id is string=>typeof id==='string'&&tools.some(tool=>tool.id===id)))]
+  }catch{}
+  return []
+}
 const glyphs=['run','wait','done','run','wait','run','done','wait','run','done'] as const
 const dots=[[0,0],[0,1],[0,2],[1,2],[2,2],[2,1],[2,0],[1,0],[1,1]] as const
 function Field(){
