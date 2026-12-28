@@ -2,32 +2,44 @@ import assert from 'node:assert/strict'
 import {readFile} from 'node:fs/promises'
 import {chromium} from 'playwright'
 import {preview} from 'vite'
+import {checkRendering} from './rendering-browser.mjs'
 
-const rules=await readFile(new URL('../dist/_headers',import.meta.url),'utf8')
-const headersFor=pathname=>{
-  const headers=new Map()
-  let applies=false
-  for(const line of rules.trimEnd().split(/\r?\n/)){
-    const entry=line.trim()
-    if(!entry||entry.startsWith('#'))continue
-    if(!/^\s/.test(line)){applies=entry.endsWith('*')?pathname.startsWith(entry.slice(0,-1)):pathname===entry;continue}
-    if(!applies)continue
-    if(entry.startsWith('! ')){headers.delete(entry.slice(2).toLowerCase());continue}
-    const separator=entry.indexOf(':')
-    headers.set(entry.slice(0,separator).toLowerCase(),entry.slice(separator+1).trim())
+const target=process.env.FORMATDECK_BASE_URL?new URL(process.env.FORMATDECK_BASE_URL):null
+if(target&&(target.protocol!=='https:'||target.href!==target.origin+'/'))throw new Error('FORMATDECK_BASE_URL must be an HTTPS origin without credentials, path, query, or fragment.')
+
+async function localPreview(){
+  const rules=await readFile(new URL('../dist/_headers',import.meta.url),'utf8')
+  const headersFor=pathname=>{
+    const headers=new Map()
+    let applies=false
+    for(const line of rules.trimEnd().split(/\r?\n/)){
+      const entry=line.trim()
+      if(!entry||entry.startsWith('#'))continue
+      if(!/^\s/.test(line)){applies=entry.endsWith('*')?pathname.startsWith(entry.slice(0,-1)):pathname===entry;continue}
+      if(!applies)continue
+      if(entry.startsWith('! ')){headers.delete(entry.slice(2).toLowerCase());continue}
+      const separator=entry.indexOf(':')
+      headers.set(entry.slice(0,separator).toLowerCase(),entry.slice(separator+1).trim())
+    }
+    return headers
   }
-  return headers
+  return preview({logLevel:'error',preview:{host:'127.0.0.1',port:0},plugins:[{
+    name:'test-pages-headers',
+    configurePreviewServer(server){server.middlewares.use((req,res,next)=>{
+      const headers=headersFor(new URL(req.url,'http://localhost').pathname)
+      const writeHead=res.writeHead
+      res.writeHead=function(...args){
+        for(const [name,value] of headers)this.setHeader(name,value)
+        return writeHead.apply(this,args)
+      }
+      next()
+    })}
+  }]})
 }
-const host=await preview({logLevel:'error',preview:{host:'127.0.0.1',port:0},plugins:[{
-  name:'test-pages-headers',
-  configurePreviewServer(server){server.middlewares.use((req,res,next)=>{
-    for(const [name,value] of headersFor(new URL(req.url,'http://localhost').pathname))res.setHeader(name,value)
-    next()
-  })}
-}]})
+const host=target?null:await localPreview()
 let browser
 try{
-  const origin=`http://127.0.0.1:${host.httpServer.address().port}`
+  const origin=target?.origin??`http://127.0.0.1:${host.httpServer.address().port}`
   browser=await chromium.launch()
   const context=await browser.newContext({permissions:['clipboard-read','clipboard-write']})
   const unexpected=[],errors=[]
@@ -41,9 +53,20 @@ try{
   page.setDefaultTimeout(10000)
   page.on('pageerror',error=>errors.push(error.message))
   const root=await page.goto(origin)
-  assert.equal(root.headers()['x-content-type-options'],'nosniff')
-  assert.match(root.headers()['content-security-policy'],/frame-ancestors 'none'/)
-  assert.doesNotMatch(root.headers()['content-security-policy'].match(/script-src [^;]+/)[0],/unsafe/)
+  const shell=await context.request.get(origin+'/preview/',{maxRedirects:0})
+  for(const [path,status,headers,ancestors] of [
+    ['/',root.status(),root.headers(),'none'],
+    ['/preview/',shell.status(),shell.headers(),'self']
+  ]){
+    const csp=headers['content-security-policy']??''
+    assert.equal(status,200,`${path}: unexpected HTTP status`)
+    assert.ok(csp,`${path}: missing Content-Security-Policy; deploy the Phase 3 build first`)
+    assert.equal(headers['x-content-type-options'],'nosniff',path)
+    assert.equal(headers['referrer-policy'],'no-referrer',path)
+    assert.match(csp,new RegExp(`frame-ancestors '${ancestors}'`),path)
+    assert.equal(csp.match(/(?:^|;\s*)script-src\s+([^;]+)/)?.[1],path==='/'?"'self'":"'unsafe-inline'",path)
+    assert.equal(headers['x-frame-options'],path==='/'?'DENY':'SAMEORIGIN',path)
+  }
   await page.evaluate(()=>localStorage.setItem('fav','{"invalid":true}'))
   await page.goto(origin+'/#html')
   await page.reload()
@@ -93,8 +116,9 @@ try{
   assert.doesNotMatch(await input.inputValue(),/a{100}/)
   assert.deepEqual(errors,[])
   assert.deepEqual(unexpected,[])
-  console.log('PASS: production CSP, local assets, preview isolation and opt-in, copy/download, parsers, and workers.')
+  console.log(`PASS (${target?.origin??'local build'}): CSP, local assets, preview isolation and opt-in, copy/download, parsers, and workers.`)
+  if(!target)await checkRendering(browser,origin)
 }finally{
   await browser?.close()
-  await new Promise((resolve,reject)=>host.httpServer.close(error=>error?reject(error):resolve()))
+  if(host)await new Promise((resolve,reject)=>host.httpServer.close(error=>error?reject(error):resolve()))
 }

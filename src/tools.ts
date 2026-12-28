@@ -1,3 +1,4 @@
+import {loadModule} from './load-module'
 import {formatTextDiff} from './text-diff'
 
 export type Tool={id:string;cat:string;name:string;sample:string;view?:'html';run:(s:string)=>string|Promise<string>}
@@ -12,16 +13,16 @@ run:s=>`<div style="background:#d9fdd3;padding:12px;border-radius:8px;white-spac
 .replace(/(^|\W)_(\S(?:.*?\S)?)_(?!\w)/g,'$1<i>$2</i>').replace(/(^|\W)~(\S(?:.*?\S)?)~(?!\w)/g,'$1<s>$2</s>')
 .replace(/^&gt; (.*)$/gm,'<blockquote style="border-left:3px solid #25a366;margin:0;padding-left:8px">$1</blockquote>')}</div>`},
 {id:'md',cat:'Dokumen',name:'Markdown Viewer',view:'html',sample:'# Judul\n\n| A | B |\n|---|---|\n| 1 | 2 |',
-run:async s=>(await import('dompurify')).default.sanitize(await (await import('marked')).marked.parse(s))},
+run:async s=>(await loadModule(()=>import('dompurify'))).default.sanitize(await (await loadModule(()=>import('marked'))).marked.parse(s))},
 {id:'html',cat:'Dokumen',name:'HTML Sandbox',view:'html',sample:'<h1 style="color:teal">Halo</h1>',run:s=>s},
 {id:'csv',cat:'Dokumen',name:'CSV / Excel ke Markdown',sample:'nama,kota\nBudi,Jakarta',
-run:async s=>(await import('./data-formatters')).formatCsvMarkdown(s)},
+run:async s=>(await loadModule(()=>import('./data-formatters'))).formatCsvMarkdown(s)},
 {id:'clean',cat:'Dokumen',name:'Text Cleaner',sample:'b  baris\n\na baris\na baris',
 run:s=>[...new Set(s.split('\n').map(l=>l.replace(/\s+/g,' ').trim()).filter(Boolean))].sort((a,b)=>a.localeCompare(b)).join('\n')},
-{id:'json',cat:'Dev',name:'JSON Formatter',sample:'{"app":"FormatDeck","ok":true}',run:async s=>(await import('./data-formatters')).formatJsonText(s)},
-{id:'yaml',cat:'Dev',name:'YAML / JSON ke YAML',sample:'{"a":{"b":[1,2]}}',run:async s=>(await import('./data-formatters')).formatYamlText(s)},
+{id:'json',cat:'Dev',name:'JSON Formatter',sample:'{"app":"FormatDeck","ok":true}',run:async s=>(await loadModule(()=>import('./data-formatters'))).formatJsonText(s)},
+{id:'yaml',cat:'Dev',name:'YAML / JSON ke YAML',sample:'{"a":{"b":[1,2]}}',run:async s=>(await loadModule(()=>import('./data-formatters'))).formatYamlText(s)},
 {id:'sql',cat:'Dev',name:'SQL Formatter',sample:'select id,name from users where active=1 order by name',
-run:async s=>(await import('sql-formatter')).format(s,{language:'postgresql',keywordCase:'upper'})},
+run:async s=>(await loadModule(()=>import('sql-formatter'))).format(s,{language:'postgresql',keywordCase:'upper'})},
 {id:'jwt',cat:'Dev',name:'JWT Decoder',sample:'eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIxIiwiZXhwIjoxODkzNDU2MDAwfQ.x',
 run:s=>{const[h,p]=s.trim().split('.');const b=JSON.parse(unb64(p));return JSON.stringify({header:JSON.parse(unb64(h)),payload:b,expired:b.exp?b.exp*1000<Date.now():'tanpa exp',catatan:'Signature tidak diverifikasi'},null,2)}},
 {id:'b64',cat:'Dev',name:'Base64 Encode / Decode',sample:'Halo dunia',
@@ -30,7 +31,7 @@ run:s=>{let d='(bukan Base64 teks)';try{const value=s.trim().replace(/-/g,'+').r
 run:s=>{const n=Number(s.trim()),d=new Date(Number.isFinite(n)?(n<1e11?n*1000:n):s.trim());return ['UTC','Asia/Jakarta','Asia/Makassar','Asia/Jayapura'].map(z=>`${z}: ${d.toLocaleString('id-ID',{timeZone:z,dateStyle:'full',timeStyle:'long'})}`).join('\n')+`\nISO: ${d.toISOString()}\nDetik: ${Math.floor(+d/1000)}`}},
 {id:'hash',cat:'Dev',name:'Hash & UUID',sample:'FormatDeck',
 run:async s=>{const h=await Promise.all(['SHA-256','SHA-512'].map(async a=>a+':\n'+[...new Uint8Array(await crypto.subtle.digest(a,new TextEncoder().encode(s)))].map(b=>b.toString(16).padStart(2,'0')).join('')));return h.join('\n\n')+'\n\nUUID v4: '+crypto.randomUUID()}},
-{id:'cron',cat:'Ops',name:'Cron Explainer',sample:'0 8 * * 1-5',run:async s=>(await import('cronstrue/i18n')).default.toString(s.trim(),{locale:'id'})},
+{id:'cron',cat:'Ops',name:'Cron Explainer',sample:'0 8 * * 1-5',run:async s=>(await loadModule(()=>import('cronstrue/i18n'))).default.toString(s.trim(),{locale:'id'})},
 {id:'chmod',cat:'Ops',name:'chmod Calculator',sample:'755',
 run:s=>{const o=s.trim();if(!/^[0-7]{3}$/.test(o))throw Error('Masukkan 3 digit oktal, mis. 644');return [...o].map(d=>['r','w','x'].map((c,i)=>+d&(4>>i)?c:'-').join('')).join('')+`\nchmod ${o} nama_file`}},
 {id:'cidr',cat:'Jaringan',name:'IPv4 Subnet (CIDR)',sample:'192.168.10.0/24',
@@ -45,8 +46,8 @@ const cap=(w:string)=>w.charAt(0).toUpperCase()+w.slice(1)
 
 add('case','Dokumen','Case Converter','format deck tools',s=>{const w=words(s),p=w.map(cap).join('');return `UPPER: ${s.toUpperCase()}\nTitle: ${w.map(cap).join(' ')}\ncamelCase: ${p.charAt(0).toLowerCase()+p.slice(1)}\nsnake_case: ${w.join('_')}\nkebab-case: ${w.join('-')}\n\nKata: ${s.split(/\s+/).filter(Boolean).length}, karakter: ${s.length}`})
 add('diff','Dokumen','Text Diff','satu\ndua\n=====\nsatu\ntiga',formatTextDiff)
-add('latex','Dokumen','LaTeX Renderer','\\sum_{i=1}^{n} i = \\frac{n(n+1)}{2}',async s=>(await import('katex')).default.renderToString(s,{displayMode:true,output:'mathml'}),'html')
-add('mermaid','Dokumen','Mermaid Diagram','graph LR\n  A[Input] --> B[Parser] --> C[Preview]',async s=>{const m=(await import('mermaid')).default;m.initialize({startOnLoad:false,securityLevel:'strict'});return (await m.render('m'+Date.now(),s)).svg},'html')
+add('latex','Dokumen','LaTeX Renderer','\\sum_{i=1}^{n} i = \\frac{n(n+1)}{2}',async s=>(await loadModule(()=>import('katex'))).default.renderToString(s,{displayMode:true,output:'mathml'}),'html')
+add('mermaid','Dokumen','Mermaid Diagram','graph LR\n  A[Input] --> B[Parser] --> C[Preview]',async s=>{const m=(await loadModule(()=>import('mermaid'))).default;m.initialize({startOnLoad:false,securityLevel:'strict'});return (await m.render('m'+Date.now(),s)).svg},'html')
 add('regex','Dev','Regex Tester','/(\\w+)@(\\w+)/g\nbudi@contoh sari@kantor',s=>{const [head,...rest]=s.split('\n');const m=head.match(/^\/(.*)\/([a-z]*)$/);if(!m)throw Error('Baris pertama: /pola/flag')
 return new Promise<string>((ok,no)=>{const url=URL.createObjectURL(new Blob(['onmessage=e=>{const [p,f,t]=e.data;try{const r=new RegExp(p,f.includes("g")?f:f+"g");postMessage({v:[...t.matchAll(r)].map((x,i)=>i+1+". "+x[0]+" (posisi "+x.index+") grup: "+JSON.stringify(x.slice(1))).join("\\n")||"Tidak ada yang cocok"})}catch(err){postMessage({e:err.message})}}']))
 const w=new Worker(url),done=()=>{clearTimeout(t);w.terminate();URL.revokeObjectURL(url)},t=setTimeout(()=>{done();no(Error('Regex terlalu lama (>1 detik), periksa backtracking'))},1000)

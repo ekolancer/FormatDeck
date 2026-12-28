@@ -1,8 +1,9 @@
+import {loadModule} from './load-module'
 export type JsonIndent='2'|'4'|'tab'
 
 export async function formatJsonText(input:string,indent:JsonIndent='2',minify=false,onWarning?:(warning?:string)=>void):Promise<string>{
   if(!input.trim())throw Object.assign(new SyntaxError('JSON document must not be empty'),{pos:input.length})
-  const {applyEdits,createScanner,format,parseTree,printParseErrorCode,ParseErrorCode,SyntaxKind}=await import('jsonc-parser')
+  const {applyEdits,createScanner,format,parseTree,printParseErrorCode,ParseErrorCode,SyntaxKind}=await loadModule(()=>import('jsonc-parser'))
   const errors:import('jsonc-parser').ParseError[]=[]
   const tree=parseTree(input,errors,{allowTrailingComma:false,disallowComments:true})
   if(errors.length||!tree){const first=errors[0],message=first?.error===ParseErrorCode.InvalidCommentToken?'Comments are not allowed':first?`${printParseErrorCode(first.error)} at position ${first.offset}`:'JSON document must not be empty';throw Object.assign(new SyntaxError(message),{pos:first?.offset??input.length})}
@@ -34,7 +35,7 @@ export async function formatJsonText(input:string,indent:JsonIndent='2',minify=f
 }
 
 export async function formatYamlText(input:string,indent:'2'|'4'|'tab'='2'):Promise<string>{
-  const {LineCounter,Scalar,isMap,isSeq,parseDocument}=await import('yaml')
+  const {LineCounter,Scalar,isMap,isSeq,parseDocument}=await loadModule(()=>import('yaml'))
   const document=parseDocument(input,{lineCounter:new LineCounter(),intAsBigInt:true})
   if(document.errors.length)throw document.errors[0]
   const visit=(node:typeof document.contents)=>{
@@ -55,7 +56,7 @@ export async function formatYamlText(input:string,indent:'2'|'4'|'tab'='2'):Prom
 
 export async function formatCsvMarkdown(input:string):Promise<string>{
   if(!input.trim())return ''
-  const Papa=(await import('papaparse')).default
+  const Papa=(await loadModule(()=>import('papaparse'))).default
   const parsed=Papa.parse<string[]>(input,{skipEmptyLines:true})
   const invalid=parsed.errors.find(error=>error.code!=='UndetectableDelimiter')
   if(invalid)throw new Error(`CSV tidak valid: ${invalid.message}`)

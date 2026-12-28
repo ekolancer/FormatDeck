@@ -1,38 +1,7 @@
-import {useEffect,useRef,useState} from 'react'
-import * as THREE from 'three'
+import {useEffect,useState} from 'react'
+import {useLandingVisual} from './use-landing-visual'
 import {tools,type Tool} from './tools'
 import {htmlPreviewDocument,staticPreviewMarkup} from './preview'
-
-function WorkspaceDepth(){
-  const host=useRef<HTMLDivElement>(null)
-  useEffect(()=>{
-    const element=host.current
-    if(!element)return
-    const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches
-    if(!('WebGLRenderingContext' in window))return
-    const renderer=new THREE.WebGLRenderer({alpha:true,antialias:true})
-    renderer.setPixelRatio(Math.min(devicePixelRatio,1.5));renderer.setSize(element.clientWidth,element.clientHeight);element.appendChild(renderer.domElement)
-    const scene=new THREE.Scene(),camera=new THREE.PerspectiveCamera(36,element.clientWidth/element.clientHeight,.1,100)
-    camera.position.set(0,0,11)
-    const sheets=[{x:-1.6,y:.25,z:-1.1,color:'#18243b'},{x:0,y:0,z:0,color:'#202d46'},{x:1.55,y:-.3,z:1,color:'#24334c'}]
-    sheets.forEach((sheet,index)=>{
-      const panel=new THREE.Mesh(new THREE.PlaneGeometry(3.9,2.65),new THREE.MeshBasicMaterial({color:sheet.color,transparent:true,opacity:.94}))
-      panel.position.set(sheet.x,sheet.y,sheet.z);panel.rotation.y=-.12;scene.add(panel)
-      const ink=new THREE.MeshBasicMaterial({color:index===2?'#8bcdbb':'#aab8d1',transparent:true,opacity:.8})
-      for(let row=0;row<6;row++){const width=1.1+((row*37+index*23)%11)/10;const line=new THREE.Mesh(new THREE.PlaneGeometry(width,.025),ink);line.position.set(sheet.x-1.2+width/2,sheet.y+.78-row*.24,sheet.z+.02);scene.add(line)}
-    })
-    const rig=new THREE.Group();scene.add(rig);for(const child of [...scene.children])if(child!==rig){scene.remove(child);rig.add(child)}
-    let frame=0,active=true,px=0,py=0,tx=0,ty=0
-    const move=(event:PointerEvent)=>{const rect=element.getBoundingClientRect();px=Math.max(-1,Math.min(1,(event.clientX-rect.left)/rect.width*2-1));py=Math.max(-1,Math.min(1,(event.clientY-rect.top)/rect.height*2-1))}
-    const leave=()=>{px=0;py=0}
-    element.addEventListener('pointermove',move);element.addEventListener('pointerleave',leave)
-    const draw=()=>{if(!active)return;if(!reduced){tx+=(px*.07-tx)*.06;ty+=(-py*.05-ty)*.06;rig.rotation.y=tx;rig.rotation.x=ty;element.style.setProperty('--tilt-x',`${ty*57.3}deg`);element.style.setProperty('--tilt-y',`${tx*57.3}deg`)}renderer.render(scene,camera);if(!reduced)frame=requestAnimationFrame(draw)}
-    const observer=new ResizeObserver(()=>{camera.aspect=element.clientWidth/element.clientHeight;camera.updateProjectionMatrix();renderer.setSize(element.clientWidth,element.clientHeight);if(reduced)renderer.render(scene,camera)})
-    observer.observe(element);draw()
-    return()=>{active=false;cancelAnimationFrame(frame);observer.disconnect();element.removeEventListener('pointermove',move);element.removeEventListener('pointerleave',leave);scene.traverse(object=>{if(object instanceof THREE.Mesh){object.geometry.dispose();(Array.isArray(object.material)?object.material:[object.material]).forEach(material=>material.dispose())}});renderer.dispose();renderer.domElement.remove()}
-  },[])
-  return <div className="workspace-depth" ref={host} aria-hidden="true"/>
-}
 
 const categories=[...new Set(tools.map(tool=>tool.cat))]
 const details:Record<string,[string,string]>={
@@ -77,6 +46,7 @@ function ToolIcon({category}:{category:string}){
 
 export function ProductShowcase(){
   const [id,setId]=useState('wa'),[preview,setPreview]=useState({html:'',error:'',loading:true})
+  const visual=useLandingVisual('depth')
   const selected=tools.find(tool=>tool.id===id)!
   useEffect(()=>{let active=true;setPreview({html:'',error:'',loading:true});Promise.resolve().then(()=>selected.run(selected.sample)).then(html=>{if(active)setPreview({html,error:'',loading:false})}).catch(()=>{if(active)setPreview({html:'',error:'Preview gagal dimuat. Buka editor untuk mencoba kembali.',loading:false})});return()=>{active=false}},[selected])
   return <section className="product-showcase" aria-labelledby="showcase-title">
@@ -89,7 +59,7 @@ export function ProductShowcase(){
       <a href={'#'+id} className="showcase-link">Buka {selected.name}</a>
     </div>
     <div className="showcase-scene" aria-label={'Workspace '+selected.name+' dengan input dan hasil nyata'}>
-      <WorkspaceDepth/>
+      <div className="workspace-depth" ref={visual} aria-hidden="true"/>
       <div className="scene-panel scene-nav"><div className="scene-panel-head">Tool workspace <span>Daftar tool</span></div><ul>{categories.map(category=><li key={category}>{category}</li>)}</ul></div>
       <div className="scene-panel scene-editor"><div className="scene-panel-head">{selected.name} <span>Input</span></div><pre>{selected.sample}</pre></div>
       <div className="scene-panel scene-result" aria-busy={preview.loading}><div className="scene-panel-head">Hasil preview <span>Browser lokal</span></div>{preview.loading?<p role="status">Memuat preview…</p>:preview.error?<p role="alert">{preview.error}</p>:<iframe title={'Hasil preview '+selected.name} loading="lazy" width="560" height="180" sandbox="" referrerPolicy="no-referrer" srcDoc={htmlPreviewDocument('<style>body{margin:0;padding:16px;color:#173027;font:14px/1.7 system-ui,sans-serif;overflow-wrap:anywhere}h1{font-size:22px;margin:0 0 12px}table{border-collapse:collapse;width:100%}th,td{border:1px solid #a7b8ac;padding:6px;text-align:left}blockquote{margin:8px 0;padding-left:8px}code{font-family:monospace}</style>'+staticPreviewMarkup(preview.html))}/>}</div>

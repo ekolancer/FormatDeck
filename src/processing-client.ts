@@ -1,3 +1,4 @@
+import {ModuleLoadError} from './load-module'
 import type {Tool} from './tools'
 import type {Settings} from './processing'
 
@@ -30,7 +31,7 @@ export function processInWorker(tool:Tool,input:string,settings:Settings,signal:
       onWarning?.(data.warning)
       resolve(data.result??'')
     }
-    worker.onerror=event=>fail(new Error(event.message||'Worker pemrosesan gagal'))
+    worker.onerror=event=>{event.preventDefault();fail(new ModuleLoadError(event.error??event.message))}
     signal.aborted?abort():worker.postMessage({id:tool.id,input,settings})
   })
 }

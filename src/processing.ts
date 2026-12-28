@@ -1,3 +1,4 @@
+import {loadModule} from './load-module'
 import {formatTextDiff} from './text-diff'
 import type {Tool} from './tools'
 
@@ -13,11 +14,11 @@ export const defaultSettings:Settings={indent:'2',minify:false,dialect:'postgres
 export async function processTool(tool:Tool,input:string,settings:Settings,onWarning?:(warning?:string)=>void):Promise<string>{
   switch(tool.id){
     case 'diff':return formatTextDiff(input)
-    case 'json':return (await import('./data-formatters')).formatJsonText(input,settings.indent,settings.minify,onWarning)
-    case 'yaml':return (await import('./data-formatters')).formatYamlText(input,settings.indent)
-    case 'csv':return (await import('./data-formatters')).formatCsvMarkdown(input)
+    case 'json':return (await loadModule(()=>import('./data-formatters'))).formatJsonText(input,settings.indent,settings.minify,onWarning)
+    case 'yaml':return (await loadModule(()=>import('./data-formatters'))).formatYamlText(input,settings.indent)
+    case 'csv':return (await loadModule(()=>import('./data-formatters'))).formatCsvMarkdown(input)
     case 'b64':return tool.run(input)
-    case 'sql':return (await import('sql-formatter')).format(input,{
+    case 'sql':return (await loadModule(()=>import('sql-formatter'))).format(input,{
       language:settings.dialect,keywordCase:settings.keywordCase,
       tabWidth:settings.indent==='4'?4:2,useTabs:settings.indent==='tab'
     })

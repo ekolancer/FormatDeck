@@ -3,7 +3,7 @@ Kumpulan 26 formatter dan viewer yang berjalan sepenuhnya di browser.
 
 Landing page gelap di `/` menampilkan demo JSON interaktif, showcase WhatsApp/Markdown, katalog kartu visual dengan filter kategori dan pencarian, serta alur input–hasil–salin. Tombol **Buka formatter** membuka WhatsApp Formatter di `/#wa`; landing dan editor memakai tema hitam netral, font Inter, serta aksen biru sesuai [DESIGN.md](./DESIGN.md). Konten preview HTML tetap pada permukaan terang agar hasil dokumen terbaca. Pencarian tersedia lewat **Cari tool** atau `Ctrl/Cmd+K`, dengan tombol **Tutup** dan dukungan Escape. Pada layar kecil, editor menyediakan **Pilih tool**.
 
-Komponen landing: `src/Hero.tsx` (hero dan demo), `src/main.tsx` (navigasi dan susunan halaman), `src/LandingSections.tsx` (showcase, katalog, alur kerja), serta style berawalan `.landing-` di `src/style.css`. Konteks produk dan keputusan visual tercatat di [PRODUCT.md](./PRODUCT.md) dan [DESIGN.md](./DESIGN.md).
+Komponen landing: `src/Landing.tsx` (susunan halaman), `src/Hero.tsx` (hero dan demo), dan `src/LandingSections.tsx` (showcase, katalog, alur kerja). Navigasi di `src/main.tsx` memuat landing dan workspace secara terpisah. Animasi Three.js dimuat saat visual terlihat dan perangkat mendukungnya; di layar kecil, reduced motion, atau tanpa WebGL2, tampilan tetap statis. Konteks produk dan keputusan visual tercatat di [PRODUCT.md](./PRODUCT.md) dan [DESIGN.md](./DESIGN.md).
 
     npm install
     npm run dev
@@ -27,8 +27,14 @@ Editor ada di `src/Workspace.tsx`; routing pemrosesan ada di `src/processing.ts`
 - HTML Sandbox dapat menjalankan JavaScript setelah pengguna memilih **Jalankan JavaScript**. Izin direset saat input berubah. Aktifkan hanya untuk dokumen tepercaya: skrip tetap dapat menavigasi iframe-nya sendiri. Menjalankan skrip atau membuka hasil unduhan sebagai halaman terpisah tidak memberi jaminan privasi yang sama dengan pratinjau default.
 - Font Inter dan JetBrains Mono dilayani lokal dengan lisensi SIL OFL di [`public/fonts`](./public/fonts). Aplikasi tidak memasang telemetri input/hasil.
 - Cloudflare Workers Static Assets dan Pages membaca [`public/_headers`](./public/_headers) dari hasil build. Deploy seluruh `dist/`, termasuk `_headers` dan `preview/index.html`. Jika respons dibuat oleh skrip Worker, terapkan header di skrip tersebut. CSP halaman utama tidak mengizinkan JavaScript inline. Dokumen perantara `/preview/` punya kebijakan terpisah; konten pengguna dijalankan hanya di iframe anak tanpa akses same-origin.
-- CI menguji build produksi di Chromium dengan header yang sama: `npm run build`, `npx playwright install chromium`, lalu `npm run test:browser`. Simulasi lokal tidak membuktikan konfigurasi edge.
-- Sebelum promosi, uji CSP dalam mode `Content-Security-Policy-Report-Only` di deployment staging dengan contoh sintetis tanpa endpoint pelaporan. Lalu uji header final pada `/` dan `/preview/` di staging dan produksi; pastikan hanya `/preview/` yang mengizinkan skrip inline dan boleh di-embed oleh aplikasi. Aktifkan HSTS di pengaturan domain hanya setelah semua endpoint yang tercakup dipastikan siap untuk HTTPS.
+- CI menguji build produksi di Chromium: `npm run build`, `npx playwright install chromium`, lalu `npm run test:browser`. Regresi lokal mencakup batas 120 kB gzip untuk workspace JSON dan kebijakan cache. HTML dan berkas tanpa hash divalidasi ulang; aset Vite ber-hash diberi cache satu tahun. Jika modul gagal dimuat, editor menawarkan tab baru tanpa menghapus input di tab asal. Simulasi lokal tidak membuktikan konfigurasi edge.
+- Sebelum promosi, uji CSP dalam mode `Content-Security-Policy-Report-Only` di deployment staging dengan contoh sintetis tanpa endpoint pelaporan. Setelah header final diterapkan, jalankan smoke test di staging dan ulangi di produksi. Aktifkan HSTS di pengaturan domain hanya setelah semua endpoint yang tercakup siap untuk HTTPS.
+
+```sh
+FORMATDECK_BASE_URL=https://formatdeck.eko-lancer.workers.dev npm run test:browser
+```
+
+Ganti URL dengan origin staging saat menguji sebelum promosi. Tes ini mengecek header nyata di `/` dan `/preview/`, lalu menjalankan skenario dengan data sintetis dalam profil browser terpisah.
 
 Menambah tool: tambahkan satu entri di `src/tools.ts`.
 

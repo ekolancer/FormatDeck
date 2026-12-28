@@ -56,15 +56,24 @@ Tahap 2–4 bisa berjalan paralel setelah tes dasar tersedia. Sebelum rilis, uji
 - [x] Uji build produksi di Chromium dengan simulasi header Pages dan input sintetis. Verifikasi request jaringan, pemrosesan Regex dan JSON dengan worker, pratinjau Markdown/WhatsApp/LaTeX/Mermaid/HTML, salin, unduh, serta pemulihan favorit tidak valid.
 - [ ] Verifikasi header respons setelah build Phase 3 terpasang di Cloudflare Workers. Uji CSP Report-Only di staging tanpa endpoint pelaporan, lalu ulangi smoke test dengan kebijakan final. Aktifkan HSTS hanya setelah cakupan HTTPS terkonfirmasi.
 
-**Status:** implementasi dan verifikasi lokal selesai. Cek 28 Desember 2026: [deployment FormatDeck](https://formatdeck.eko-lancer.workers.dev/) masih menyajikan build lama tanpa CSP; `/preview/` menyajikan landing, bukan dokumen perantara. Verifikasi edge menunggu deploy Phase 3.
+**Status:** implementasi dan verifikasi lokal selesai. Smoke test untuk deployment tersedia melalui `FORMATDECK_BASE_URL` (lihat [README.md](./README.md)). Cek 28 Desember 2026: [deployment FormatDeck](https://formatdeck.eko-lancer.workers.dev/) masih menyajikan build lama tanpa CSP; `/preview/` menyajikan landing, bukan dokumen perantara. Verifikasi edge menunggu deploy Phase 3.
 
 ## 4. Muatan awal dan rendering
 
-- [ ] Pisahkan landing dan workspace di [main.tsx](./src/main.tsx). Muat Three.js hanya ketika visual [Hero](./src/Hero.tsx) atau [showcase](./src/LandingSections.tsx) terlihat dan perangkat mendukungnya.
-- [ ] Hentikan animasi di luar viewport atau ketika tab tersembunyi. Sediakan tampilan statis jika WebGL gagal. Kegagalan modul visual tidak boleh memblokir editor.
-- [ ] Gunakan cache jangka panjang hanya untuk aset ber-hash. Pastikan HTML memeriksa versi terbaru. Jika modul gagal setelah deployment, sediakan pemulihan tanpa reload otomatis yang menghapus input.
+- [x] Pisahkan landing dan workspace di [main.tsx](./src/main.tsx). Three.js hanya diminta saat visual terlihat, tab aktif, viewport minimal 640 px, animasi diizinkan, dan konteks WebGL2 tersedia.
+- [x] Jeda animasi di luar viewport atau saat tab tersembunyi. Pertahankan tampilan statis jika WebGL atau modul visual gagal. Showcase hanya menggambar ulang saat perlu.
+- [x] Validasi ulang HTML dan aset tanpa hash. Simpan aset build ber-hash selama satu tahun. Jika parser gagal dimuat, editor mempertahankan input dan menawarkan tab baru tanpa reload otomatis.
 
-**Lulus jika:** buka langsung `/#json` dengan cache kosong tanpa unduhan Three.js. Bandingkan dengan baseline build sebelumnya (entry 220,67 kB gzip). Target awal JS workspace kurang dari 120 kB gzip, dihitung dari seluruh JS yang dimuat sampai editor siap. Catat LCP, CLS dan latensi interaksi secara terpisah.
+Pengukuran lokal `/#json`: median lima cold load dengan Chromium 161, viewport 1280 × 800, CPU diperlambat 4×. Sampel memakai parser JSON sampai hasil pertama tampil. Latensi adalah durasi interaksi keyboard yang tercatat, bukan INP pengguna produksi.
+
+| Metrik | Sebelum | Phase 4 |
+|---|---:|---:|
+| JavaScript kumulatif (gzip) | 226.112 byte | 90.677 byte |
+| LCP | 468 ms | 456 ms |
+| CLS | 0,0232 | 0,0232 |
+| Latensi interaksi | 32 ms | 32 ms |
+
+**Status:** target kurang dari 120 kB gzip lulus; `/#json` tidak mengunduh landing atau Three.js. Regresi Chromium mencakup pemisahan chunk, cache, fallback visual, dan pemulihan input. Header cache edge baru bisa diverifikasi setelah build dipasang di Cloudflare.
 
 ## 5. Editor dan perlindungan input
 
