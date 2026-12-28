@@ -19,5 +19,7 @@ try{
   assert.doesNotMatch(wa,/Pengaturan WhatsApp/)
   for(const id of ['yaml','sql','case'])assert.match(render(id),/<fieldset/)
   assert.doesNotMatch(render('clean'),/<fieldset/)
+  assert.match(json,/Minify JSON/)
+  assert.match(json,/Memproses input/)
   console.log('PASS: editor file controls, safe defaults, settings, WA selection actions, replacement recovery and labels.')
 }finally{await server.close()}

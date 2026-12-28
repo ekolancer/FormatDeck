@@ -9,7 +9,7 @@ Pertahankan arsitektur statis, 26 tool, navigasi hash, impor UTF-8 hingga 5 MiB,
 | Tahap | Prioritas | Prasyarat | Hasil yang ditinjau |
 |---|---|---|---|
 | 1. Pengujian dan integritas data | P0 | Tidak ada | CI dan perbaikan per format |
-| 2. Responsivitas | P1 | Baseline tahap 1 | Pengukuran sebelum/sesudah dan pembatalan proses |
+| 2. Responsivitas | P1 | Baseline tahap 1 | Pengukuran sebelum/sesudah dan pembatalan proses — selesai; ambang awal masih perlu profiling perangkat nyata |
 | 3. Keamanan dan privasi | P1 | Tes dasar tahap 1 | Kebijakan preview dan verifikasi deployment |
 | 4. Muatan awal | P1 | Baseline tahap 1 | Bundle workspace terpisah dari animasi |
 | 5. Editor | P1 | Status pemrosesan tahap 2 | Pengeditan tanpa kehilangan input |
@@ -39,12 +39,15 @@ Tahap 2–4 bisa berjalan paralel setelah tes dasar tersedia. Sebelum rilis, uji
 
 ## 2. Responsivitas dan penggunaan memori
 
-- [ ] Profilkan JSON, YAML, SQL, CSV, Base64 dan Text Diff di [workspace](./src/Workspace.tsx). Bandingkan teks satu baris panjang dengan banyak baris pendek. Pertahankan jalur langsung untuk operasi ringan.
-- [ ] Pindahkan operasi CPU yang terbukti menghambat interaksi ke Web Worker. Mulai dengan satu pekerjaan aktif per editor. Batalkan saat input, pengaturan, atau tool berubah; hentikan worker bila komputasi sinkron tidak bisa disela. Abaikan hasil kedaluwarsa.
-- [ ] Tambahkan **Batalkan**, status proses yang dapat dibaca pembaca layar, serta batas waktu dan ukuran hasil berdasarkan pengukuran. Jangan menjalankan ulang pekerjaan berat di main thread saat worker gagal.
-- [ ] Kurangi alokasi nomor baris, gunakan `Set` untuk deteksi duplikat `.env`, dan ukur kebutuhan memori matriks Text Diff sebelum mengganti algoritma. Bedakan batas pratinjau dari batas hasil penuh.
+- [x] Ganti matriks number bersarang Text Diff dengan satu `Uint32Array`; pertahankan batas kerja 4 juta sel. Tambah regressions untuk input kosong, format keliru, duplikasi, dan batas.
+- [x] Pindahkan Text Diff ke worker mulai 40.000 sel atau input 64 KiB; JSON, YAML, SQL, CSV dan Base64 ke worker mulai 64 KiB. Input yang lebih kecil tetap jalankan jalur langsung.
+- [x] Batalkan worker saat input/pengaturan/tool berubah atau saat pengguna memilih **Batalkan proses**. Abaikan hasil basi; pertahankan input. Worker punya timeout 30 detik dan tidak mengulang pekerjaan berat di main thread.
+- [x] Gunakan `Set` untuk deteksi kunci berulang `.env`.
+- [ ] Profilkan beban, latensi input dan memori pada Chrome/Firefox/Safari desktop serta mobile dengan input representatif 64 KiB, 256 KiB, 1 MiB dan 5 MiB. Bandingkan satu baris panjang dengan banyak baris. Kalibrasi ambang dari data nyata sebelum menurunkannya. Pastikan worker tidak mengunci jalur UI.
+- [ ] Tambahkan uji browser untuk worker nyata, hasil akhir, pembatalan, pergantian input, dan pemulihan setelah timeout/kegagalan worker. Unit test saat ini memverifikasi siklus client dengan worker tiruan; browser integration test belum ditambahkan.
+- [ ] Kurangi alokasi nomor baris dan ukur batas pratinjau terpisah dari hasil penuh.
 
-**Lulus jika:** mengetik cepat atau berpindah tool tidak pernah menampilkan hasil lama; batal dan timeout mempertahankan input; pekerjaan berikutnya berhasil. Target: tidak ada tugas utama di atas 50 ms akibat formatter saat mengetik pada perangkat uji. Catat pengecualian per tool.
+**Lulus jika:** tes unit, build worker, dan cek browser menyatakan hasil tetap benar; mengetik atau berpindah tool tidak menampilkan hasil basi; cancel/timeout menjaga input; pekerjaan berikutnya sukses. Verifikasi target tugas utama di bawah 50 ms lewat profiler browser pada perangkat yang dicatat. Ambang ukuran worker saat ini heuristik; belum dianggap target performa terukur.
 
 ## 3. Keamanan dan privasi
 

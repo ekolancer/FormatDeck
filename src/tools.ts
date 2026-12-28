@@ -1,3 +1,5 @@
+import {formatTextDiff} from './text-diff'
+
 export type Tool={id:string;cat:string;name:string;sample:string;view?:'html';run:(s:string)=>string|Promise<string>}
 const esc=(s:string)=>s.replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]!))
 const ip=(n:number)=>[24,16,8,0].map(b=>(n>>>b)&255).join('.')
@@ -23,7 +25,7 @@ run:async s=>(await import('sql-formatter')).format(s,{language:'postgresql',key
 {id:'jwt',cat:'Dev',name:'JWT Decoder',sample:'eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIxIiwiZXhwIjoxODkzNDU2MDAwfQ.x',
 run:s=>{const[h,p]=s.trim().split('.');const b=JSON.parse(unb64(p));return JSON.stringify({header:JSON.parse(unb64(h)),payload:b,expired:b.exp?b.exp*1000<Date.now():'tanpa exp',catatan:'Signature tidak diverifikasi'},null,2)}},
 {id:'b64',cat:'Dev',name:'Base64 Encode / Decode',sample:'Halo dunia',
-run:s=>{let d='(bukan Base64 teks)';try{const value=s.trim().replace(/-/g,'+').replace(/_/g,'/'),bytes=Uint8Array.from(atob(value),c=>c.charCodeAt(0));d=new TextDecoder('utf-8',{fatal:true}).decode(bytes)}catch{}const bytes=new TextEncoder().encode(s),chunks:string[]=[];for(let i=0;i<bytes.length;i+=0x8000)chunks.push(String.fromCharCode(...bytes.subarray(i,i+0x8000)));return 'Encode:\n'+btoa(chunks.join(''))+'\n\nDecode:\n'+d}},
+run:s=>{let d='(bukan Base64 teks)';try{const value=s.trim().replace(/-/g,'+').replace(/_/g,'/'),bytes=Uint8Array.from(atob(value),c=>c.charCodeAt(0));d=new TextDecoder('utf-8',{fatal:true}).decode(bytes)}catch{}const bytes=new TextEncoder().encode(s),encoded:string[]=[];for(let i=0;i<bytes.length;i+=0x6000)encoded.push(btoa(String.fromCharCode(...bytes.subarray(i,i+0x6000))));return 'Encode:\n'+encoded.join('')+'\n\nDecode:\n'+d}},
 {id:'time',cat:'Dev',name:'Unix Timestamp',sample:'1798070400',
 run:s=>{const n=Number(s.trim()),d=new Date(Number.isFinite(n)?(n<1e11?n*1000:n):s.trim());return ['UTC','Asia/Jakarta','Asia/Makassar','Asia/Jayapura'].map(z=>`${z}: ${d.toLocaleString('id-ID',{timeZone:z,dateStyle:'full',timeStyle:'long'})}`).join('\n')+`\nISO: ${d.toISOString()}\nDetik: ${Math.floor(+d/1000)}`}},
 {id:'hash',cat:'Dev',name:'Hash & UUID',sample:'FormatDeck',
@@ -42,11 +44,7 @@ const words=(s:string)=>s.replace(/([a-z0-9])([A-Z])/g,'$1 $2').split(/[^\p{L}\p
 const cap=(w:string)=>w.charAt(0).toUpperCase()+w.slice(1)
 
 add('case','Dokumen','Case Converter','format deck tools',s=>{const w=words(s),p=w.map(cap).join('');return `UPPER: ${s.toUpperCase()}\nTitle: ${w.map(cap).join(' ')}\ncamelCase: ${p.charAt(0).toLowerCase()+p.slice(1)}\nsnake_case: ${w.join('_')}\nkebab-case: ${w.join('-')}\n\nKata: ${s.split(/\s+/).filter(Boolean).length}, karakter: ${s.length}`})
-add('diff','Dokumen','Text Diff','satu\ndua\n=====\nsatu\ntiga',s=>{const parts=s.split(/^=====$/m);if(parts.length!==2)throw Error('Pisahkan dua teks dengan satu baris =====')
-const [a,b]=parts.map(x=>x.replace(/^\n|\n$/g,'').split('\n'));if(a.length*b.length>4e6)throw Error('Teks terlalu panjang')
-const L=Array.from({length:a.length+1},()=>new Array<number>(b.length+1).fill(0))
-for(let i=a.length-1;i>=0;i--)for(let j=b.length-1;j>=0;j--)L[i][j]=a[i]===b[j]?L[i+1][j+1]+1:Math.max(L[i+1][j],L[i][j+1])
-const o:string[]=[];let i=0,j=0;while(i<a.length||j<b.length){if(i<a.length&&a[i]===b[j]){o.push('  '+a[i++]);j++}else if(j>=b.length||(i<a.length&&L[i+1][j]>=L[i][j+1]))o.push('- '+a[i++]);else o.push('+ '+b[j++])}return o.join('\n')})
+add('diff','Dokumen','Text Diff','satu\ndua\n=====\nsatu\ntiga',formatTextDiff)
 add('latex','Dokumen','LaTeX Renderer','\\sum_{i=1}^{n} i = \\frac{n(n+1)}{2}',async s=>(await import('katex')).default.renderToString(s,{displayMode:true,output:'mathml'}),'html')
 add('mermaid','Dokumen','Mermaid Diagram','graph LR\n  A[Input] --> B[Parser] --> C[Preview]',async s=>{const m=(await import('mermaid')).default;m.initialize({startOnLoad:false,securityLevel:'strict'});return (await m.render('m'+Date.now(),s)).svg},'html')
 add('regex','Dev','Regex Tester','/(\\w+)@(\\w+)/g\nbudi@contoh sari@kantor',s=>{const [head,...rest]=s.split('\n');const m=head.match(/^\/(.*)\/([a-z]*)$/);if(!m)throw Error('Baris pertama: /pola/flag')
@@ -59,7 +57,7 @@ add('invisible','Dev','Karakter Tersembunyi','halo\u200b dunia\t!',s=>JSON.strin
 add('color','Dev','Kontras Warna','#18B879\n#08140F',s=>{const c=s.match(/#[0-9a-f]{6}\b/gi);if(!c||c.length<2)throw Error('Masukkan dua warna #RRGGBB')
 const lum=(h:string)=>[1,3,5].reduce((t,i,k)=>{const v=parseInt(h.slice(i,i+2),16)/255;return t+[.2126,.7152,.0722][k]*(v<=.04045?v/12.92:((v+.055)/1.055)**2.4)},0)
 const [x,y]=[lum(c[0]),lum(c[1])].sort((a,b)=>b-a),r=(x+.05)/(y+.05);return `Rasio: ${r.toFixed(2)}:1\nAA teks normal: ${r>=4.5?'lolos':'gagal'}\nAAA teks normal: ${r>=7?'lolos':'gagal'}`})
-add('env','Ops','.env ke .env.example','DB_HOST=localhost\nDB_PASSWORD=rahasia\nDB_HOST=db',s=>{const keys=s.split('\n').map(l=>l.match(/^\s*(?:export\s+)?([A-Za-z_]\w*)\s*=/)?.[1]).filter((k):k is string=>!!k);const dup=[...new Set(keys.filter((k,i)=>keys.indexOf(k)!==i))];return [...new Set(keys)].sort().map(k=>k+'=').join('\n')+(dup.length?`\n\n# Duplikat: ${dup.join(', ')}`:'')})
+add('env','Ops','.env ke .env.example','DB_HOST=localhost\nDB_PASSWORD=rahasia\nDB_HOST=db',s=>{const keys=new Set<string>(),duplicates=new Set<string>();for(const line of s.split('\n')){const key=line.match(/^\s*(?:export\s+)?([A-Za-z_]\w*)\s*=/)?.[1];if(!key)continue;if(keys.has(key))duplicates.add(key);keys.add(key)}return [...keys].sort().map(key=>key+'=').join('\n')+(duplicates.size?`\n\n# Duplikat: ${[...duplicates].join(', ')}`:'')})
 add('spf','Jaringan','SPF / DMARC Explainer','v=spf1 include:_spf.google.com ip4:192.0.2.1 ~all',s=>{const t=s.trim();if(/^v=DMARC1/i.test(t))return t.split(';').map(x=>x.trim()).filter(Boolean).join('\n')
 if(!/^v=spf1/i.test(t))throw Error('Awali dengan v=spf1 atau v=DMARC1');const p=t.split(/\s+/).slice(1),n=p.filter(x=>/^[+~?-]?(include:|a\b|mx\b|ptr\b|exists:)|^redirect=/.test(x)).length
 const q:Record<string,string>={'-':'tolak','~':'softfail','?':'netral','+':'izinkan'};return p.map(x=>`${x}  →  ${q[x[0]]??'izinkan'}`).join('\n')+`\n\nDNS lookup langsung: ${n} (batas 10, include bersarang belum dihitung)`})

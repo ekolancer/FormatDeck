@@ -6,9 +6,55 @@ const server=await createServer({root:fileURLToPath(new URL('..',import.meta.url
 try{
   const {defaultSettings,processTool,errorDetails,formatSelection,decodeTextFile,MAX_FILE_BYTES,outputFile}=await server.ssrLoadModule('/src/processing.ts')
   const {formatJsonText,formatYamlText,formatCsvMarkdown}=await server.ssrLoadModule('/src/data-formatters.ts')
+  const {shouldUseWorker,processInWorker}=await server.ssrLoadModule('/src/processing-client.ts')
+  assert.equal(shouldUseWorker('json','x'.repeat(65535)),false)
+  assert.equal(shouldUseWorker('json','x'.repeat(65536)),true)
+  assert.equal(shouldUseWorker('case','x'.repeat(65536)),false)
+  assert.equal(shouldUseWorker('diff','a\n=====\nb'),false)
+  const costlyDiff=Array.from({length:250},(_,i)=>'a'+i).join('\n')+'\n=====\n'+Array.from({length:250},(_,i)=>'b'+i).join('\n')
+  assert.equal(shouldUseWorker('diff',costlyDiff),true)
   const {tools}=await server.ssrLoadModule('/src/tools.ts')
   const tool=id=>tools.find(tool=>tool.id===id)
   const run=(id,input,settings={})=>processTool(tool(id),input,{...defaultSettings,...settings})
+  const originalWorker=globalThis.Worker,workers=[]
+  globalThis.Worker=class{
+    onmessage=null
+    onerror=null
+    terminated=false
+    request
+    constructor(){workers.push(this)}
+    postMessage(request){this.request=request}
+    terminate(){this.terminated=true}
+  }
+  try{
+    let warning
+    const controller=new AbortController()
+    const pending=processInWorker(tool('json'),'{}',defaultSettings,controller.signal,value=>{warning=value})
+    const worker=workers.at(-1)
+    assert.deepEqual(worker.request,{id:'json',input:'{}',settings:defaultSettings})
+    worker.onmessage({data:{result:'{}',warning:'Kunci ganda'}})
+    assert.equal(await pending,'{}');assert.equal(warning,'Kunci ganda');assert.equal(worker.terminated,true)
+    const cancelled=new AbortController(),cancelledJob=processInWorker(tool('json'),'{}',defaultSettings,cancelled.signal)
+    const cancelledWorker=workers.at(-1);cancelled.abort()
+    await assert.rejects(cancelledJob,error=>error.name==='AbortError')
+    assert.equal(cancelledWorker.terminated,true)
+    const failed=processInWorker(tool('json'),'{}',defaultSettings,new AbortController().signal)
+    workers.at(-1).onmessage({data:{error:{name:'SyntaxError',message:'ValueExpected',pos:4}}})
+    await assert.rejects(failed,error=>error.name==='SyntaxError'&&error.pos===4)
+  }finally{
+    if(originalWorker)globalThis.Worker=originalWorker
+    else delete globalThis.Worker
+  }
+  assert.equal(await run('diff','satu\ndua\n=====\nsatu\ntiga'),'  satu\n- dua\n+ tiga')
+  for(const [left,right] of [['a\nb','a\nc'],['','x'],['x',''],['a\nb\na','b\na\nb']]){
+    const input=left+'\n=====\n'+right
+    assert.equal(await run('diff',input),tool('diff').run(input))
+  }
+  assert.equal(shouldUseWorker('diff','x'.repeat(64*1024)+'\n=====\ny'),true)
+  await assert.rejects(run('diff','a\nb\n====\nc\nd'),/Pisahkan dua teks/)
+  await assert.rejects(run('diff',Array.from({length:2001},(_,i)=>'a'+i).join('\n')+'\n=====\n'+Array.from({length:2000},(_,i)=>'b'+i).join('\n')),/Teks terlalu panjang/)
+  const repeated=Array(200).fill('line').join('\n')+'\n=====\n'+Array(200).fill('line').join('\n')
+  assert.equal(await run('diff',repeated),tool('diff').run(repeated))
   const diagnostic=async(id,input)=>{
     let caught
     try{await run(id,input)}catch(error){caught=error}
@@ -82,7 +128,7 @@ try{
   assert.equal(await run('case',text),await tool('case').run(text))
   for(const textCase of Object.keys(cases))assert.equal(await run('case','',{textCase}),'')
   assert.equal(await run('case','élanÜber 99Bottles',{textCase:'snake'}),'élanüber_99_bottles')
-  for(const original of tools.filter(tool=>!['json','yaml','sql','case','csv','b64'].includes(tool.id))){
+  for(const original of tools.filter(tool=>!['json','yaml','sql','case','csv','b64','diff'].includes(tool.id))){
     let calls=0
     const input='unchanged\r\n😀'
     const result=await processTool({...original,run:value=>{calls++;assert.equal(value,input);return original.id==='html'?Promise.resolve('result'):'result'}},input,defaultSettings)

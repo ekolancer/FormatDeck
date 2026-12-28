@@ -1,3 +1,4 @@
+import {formatTextDiff} from './text-diff'
 import type {Tool} from './tools'
 
 export type Settings={
@@ -11,6 +12,7 @@ export const defaultSettings:Settings={indent:'2',minify:false,dialect:'postgres
 
 export async function processTool(tool:Tool,input:string,settings:Settings,onWarning?:(warning?:string)=>void):Promise<string>{
   switch(tool.id){
+    case 'diff':return formatTextDiff(input)
     case 'json':return (await import('./data-formatters')).formatJsonText(input,settings.indent,settings.minify,onWarning)
     case 'yaml':return (await import('./data-formatters')).formatYamlText(input,settings.indent)
     case 'csv':return (await import('./data-formatters')).formatCsvMarkdown(input)
