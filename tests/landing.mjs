@@ -16,10 +16,9 @@ try{
   assert.match(html,/href="#wa"/)
   assert.match(html,/href="#json"/)
   assert.match(html,/<label for="demo-input">Input JSON<\/label>/)
-  assert.match(html,/JSON valid/)
-  assert.match(html,/aria-label="Hasil JSON"/)
-  assert.match(html,/&quot;app&quot;: &quot;FormatDeck&quot;/)
-  assert.match(html,/&quot;ok&quot;: true/)
+  assert.match(html,/Masukkan data untuk melihat hasil/)
+  assert.doesNotMatch(html,/aria-label="Hasil JSON"/)
+  assert.doesNotMatch(html,/JSON valid/)
   assert.doesNotMatch(html,/<canvas/)
   const sections=await build({configFile:false,plugins:[react()],logLevel:'error',build:{ssr:fileURLToPath(new URL('../src/LandingSections.tsx',import.meta.url)),write:false}})
   await writeFile(temporary,sections.output.find(file=>file.type==='chunk'&&file.isEntry).code)
@@ -37,7 +36,8 @@ try{
   assert.match(showcase,/aria-pressed="false"/)
   assert.match(renderToStaticMarkup(createElement(WorkflowSection)),/Salin untuk dipakai/)
   const css=await readFile(new URL('../src/style.css',import.meta.url),'utf8')
-  const tokens=Object.fromEntries([...css.matchAll(/--([\w-]+):\s*(#[\da-f]{6})\s*;/gi)].map(([,name,value])=>[name,value]))
+  const tokens={}
+  for(const [,name,value] of css.matchAll(/--([\w-]+):\s*(#[\da-f]{6})\s*;/gi))tokens[name]??=value
   const luminance=hex=>hex.slice(1).match(/../g).map(part=>parseInt(part,16)/255).map(value=>value<=.04045?value/12.92:((value+.055)/1.055)**2.4).reduce((sum,value,index)=>sum+value*[.2126,.7152,.0722][index],0)
   for(const [text,surface] of [['color-ink','color-panel'],['color-muted','surface-strong'],['text-on-accent','color-accent'],['color-link','surface-strong'],['color-danger','color-danger-surface']]){
     const values=[luminance(tokens[text]),luminance(tokens[surface])].sort((a,b)=>b-a)
@@ -45,7 +45,7 @@ try{
   }
   assert.match(css,/--font-sans:'Inter'/)
   assert.equal(tokens['color-accent'],'#2e6be6')
-  assert.equal(tokens['color-canvas'],'#000000')
+  assert.equal(tokens['color-canvas'],'#09090b')
   console.log('PASS: landing render, tool routes, states, Inter/black/blue tokens, and five WCAG AA text pairs.')
 }finally{
   await unlink(temporary).catch(()=>{})

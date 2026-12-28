@@ -5,6 +5,7 @@ import {createServer} from 'vite'
 const server=await createServer({root:fileURLToPath(new URL('..',import.meta.url)),configFile:false,logLevel:'error',server:{middlewareMode:true}})
 try{
   const {defaultSettings,processTool,errorDetails,formatSelection,decodeTextFile,MAX_FILE_BYTES,outputFile}=await server.ssrLoadModule('/src/processing.ts')
+  const {formatJsonText,formatYamlText,formatCsvMarkdown}=await server.ssrLoadModule('/src/data-formatters.ts')
   const {tools}=await server.ssrLoadModule('/src/tools.ts')
   const tool=id=>tools.find(tool=>tool.id===id)
   const run=(id,input,settings={})=>processTool(tool(id),input,{...defaultSettings,...settings})
@@ -15,14 +16,54 @@ try{
     return errorDetails(caught,input)
   }
   assert.deepEqual(defaultSettings,{indent:'2',minify:false,dialect:'postgresql',keywordCase:'upper',textCase:'all'})
+  const base64='Halo 😀 東京'.repeat(30000),encoded=await tool('b64').run(base64)
+  assert.equal(encoded.slice(8,encoded.indexOf('\n\nDecode:')),btoa(Array.from(new TextEncoder().encode(base64),byte=>String.fromCharCode(byte)).join('')))
+  assert.equal(encoded.slice(encoded.indexOf('\n\nDecode:')+10),'(bukan Base64 teks)')
+  const roundTrip=await tool('b64').run(encoded.slice(8,encoded.indexOf('\n\nDecode:')))
+  assert.equal(roundTrip.slice(roundTrip.indexOf('\n\nDecode:')+10),base64)
+  const maxBase64='a'.repeat(MAX_FILE_BYTES),largeEncoded=await tool('b64').run(maxBase64)
+  const largePayload=largeEncoded.slice(8,largeEncoded.indexOf('\n\nDecode:'))
+  assert.equal(largePayload.length,Math.ceil(MAX_FILE_BYTES/3)*4)
+  const largeRoundTrip=await tool('b64').run(largePayload)
+  assert.equal(largeRoundTrip.slice(largeRoundTrip.indexOf('\n\nDecode:')+10).length,MAX_FILE_BYTES)
+  assert.equal(await tool('b64').run(''),'Encode:\n\n\nDecode:\n')
   const json='{"nested":{"items":[1,true,null]},"é":"😀"}'
   for(const indent of ['2','4','tab']){
-    for(const minify of [false,true])assert.equal(await run('json',json,{indent,minify}),JSON.stringify(JSON.parse(json),null,minify?undefined:indent==='tab'?'\t':Number(indent)))
+    const expected=indent==='2'?'{\n  "nested": {\n    "items": [\n      1,\n      true,\n      null\n    ]\n  },\n  "é": "😀"\n}':indent==='4'?'{\n    "nested": {\n        "items": [\n            1,\n            true,\n            null\n        ]\n    },\n    "é": "😀"\n}':'{\n\t"nested": {\n\t\t"items": [\n\t\t\t1,\n\t\t\ttrue,\n\t\t\tnull\n\t\t]\n\t},\n\t"é": "😀"\n}'
+    assert.equal(await run('json',json,{indent}),expected)
+    assert.equal(await run('json',json,{indent,minify:true}),'{"nested":{"items":[1,true,null]},"é":"😀"}')
     const yaml=await run('yaml','{"a":{"b":1}}',{indent})
     assert.equal(yaml,`a:\n${' '.repeat(indent==='4'?4:2)}b: 1\n`)
     assert.equal(await run('yaml','{"a":{"b":1}}',{indent,minify:true}),yaml)
   }
+  const precise='{"id":9007199254740993,"large":1e400,"negativeZero":-0,"nested":{"id":9007199254740993}}'
+  for(const indent of ['2','4','tab']){
+    const formatted=await run('json',precise,{indent})
+    assert.match(formatted,/9007199254740993/);assert.match(formatted,/1e400/);assert.match(formatted,/-0/)
+    assert.equal(await run('json',formatted,{indent,minify:true}),precise)
+  }
+  for(const [input,expectedLines] of [[`{\n  "id": 1,\n  "id": 2\n}`,[3]],[`{"outer":{"x":1,"x":2},"x":3,"x":4}`,[1]],[`{"x":1,"nested":{"x":2}}`,[]]]) {
+    let warning
+    const formatted=await formatJsonText(input,'2',false,value=>{warning=value})
+    if(expectedLines.length)assert.equal(warning,`Kunci duplikat pada baris ${expectedLines.join(', ')}. Semua pasangan tetap dipertahankan.`)
+    else assert.equal(warning,undefined)
+    assert.equal(formatted.match(/"x"/g)?.length,input.match(/"x"/g)?.length)
+    if(input.includes('"id"')){assert.match(formatted,/"id": 1/);assert.match(formatted,/"id": 2/)}
+  }
+  await assert.rejects(formatJsonText('{"a":}'),/ValueExpected at position 5/)
+  await assert.rejects(formatJsonText('//comment\n{}'),/Comments are not allowed/)
+  await assert.rejects(formatJsonText(''),/document must not be empty/)
   assert.equal(await run('yaml','a: true\nitems:\n  - one\n  - two'), 'a: true\nitems:\n  - one\n  - two\n')
+  assert.equal(await run('yaml','{"a":{"b":1}}'), 'a:\n  b: 1\n')
+  const yamlComment='# Konfigurasi\nmode: safe\nitems: [one, two]\nlarge: 9007199254740993\n'
+  const yamlFormatted=await run('yaml',yamlComment,{indent:'4'})
+  assert.match(yamlFormatted,/# Konfigurasi/);assert.match(yamlFormatted,/9007199254740993/)
+  await assert.rejects(run('yaml','a: 1\na: 2'),error=>errorDetails(error,'a: 1\na: 2').line===2)
+  assert.equal((await formatYamlText(yamlFormatted,'4')),yamlFormatted)
+  assert.equal(await run('csv','nama,kota\nBudi,Jakarta'),'| nama | kota |\n| --- | --- |\n| Budi | Jakarta |')
+  assert.equal(await run('csv','a,b\n"baris 1\nbaris 2|x&<",3'),'| a | b |\n| --- | --- |\n| baris 1<br>baris 2\\|x&amp;&lt; | 3 |')
+  await assert.rejects(run('csv','a,b\n"kutip tidak ditutup,1'),/CSV tidak valid/)
+  await assert.rejects(run('csv','a,b\n1,2,3'),/baris 2/)
   const {format}=await import('sql-formatter')
   for(const dialect of ['postgresql','mysql','sqlite','tsql','sql']){
     for(const keywordCase of ['upper','lower','preserve']){
@@ -41,7 +82,7 @@ try{
   assert.equal(await run('case',text),await tool('case').run(text))
   for(const textCase of Object.keys(cases))assert.equal(await run('case','',{textCase}),'')
   assert.equal(await run('case','élanÜber 99Bottles',{textCase:'snake'}),'élanüber_99_bottles')
-  for(const original of tools.filter(tool=>!['json','yaml','sql','case'].includes(tool.id))){
+  for(const original of tools.filter(tool=>!['json','yaml','sql','case','csv','b64'].includes(tool.id))){
     let calls=0
     const input='unchanged\r\n😀'
     const result=await processTool({...original,run:value=>{calls++;assert.equal(value,input);return original.id==='html'?Promise.resolve('result'):'result'}},input,defaultSettings)
@@ -69,7 +110,7 @@ try{
     'undefined'
   ]){
     const result=await diagnostic('json',input)
-    assert.equal(result.offset,input.includes('truX')?input.indexOf('X'):input==='undefined'?0:input.lastIndexOf('}'))
+    assert.equal(result.offset,input.includes('truX')?input.indexOf('truX'):input==='undefined'?0:input.lastIndexOf('}'))
   }
   assert.deepEqual(errorDetails(new SyntaxError('Unexpected token x, "not input" is not valid JSON'),'{}'),{message:'Unexpected token x, "not input" is not valid JSON'})
   for(const input of ['', '{', '{"a":', '{\r\n"a": 1,\r\n']){

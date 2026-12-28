@@ -9,15 +9,12 @@ export type Settings={
 }
 export const defaultSettings:Settings={indent:'2',minify:false,dialect:'postgresql',keywordCase:'upper',textCase:'all'}
 
-export async function processTool(tool:Tool,input:string,settings:Settings):Promise<string>{
+export async function processTool(tool:Tool,input:string,settings:Settings,onWarning?:(warning?:string)=>void):Promise<string>{
   switch(tool.id){
-    case 'json':return JSON.stringify(JSON.parse(input),null,settings.minify?undefined:settings.indent==='tab'?'\t':Number(settings.indent))
-    case 'yaml':{
-      const {parseDocument,LineCounter,stringify}=await import('yaml')
-      const document=parseDocument(input,{lineCounter:new LineCounter()})
-      if(document.errors.length)throw document.errors[0]
-      return stringify(document.toJS(),{indent:settings.indent==='4'?4:2})
-    }
+    case 'json':return (await import('./data-formatters')).formatJsonText(input,settings.indent,settings.minify,onWarning)
+    case 'yaml':return (await import('./data-formatters')).formatYamlText(input,settings.indent)
+    case 'csv':return (await import('./data-formatters')).formatCsvMarkdown(input)
+    case 'b64':return tool.run(input)
     case 'sql':return (await import('sql-formatter')).format(input,{
       language:settings.dialect,keywordCase:settings.keywordCase,
       tabWidth:settings.indent==='4'?4:2,useTabs:settings.indent==='tab'

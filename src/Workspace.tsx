@@ -3,9 +3,10 @@ import type {Tool} from './tools'
 import {defaultSettings,processTool,errorDetails,formatSelection,MAX_FILE_BYTES,decodeTextFile,outputFile,type Settings} from './processing'
 
 type Issue=ReturnType<typeof errorDetails>
+type Result={source:string;settings:Settings;out:string;issue?:Issue;warning?:string}
 export function Workspace({tool,fav,toggle}:{tool:Tool;fav:boolean;toggle:()=>void}){
   const [input,setInput]=useState(tool.sample),[settings,setSettings]=useState<Settings>({...defaultSettings})
-  const [result,setResult]=useState<{source:string;settings:Settings;out:string;issue?:Issue}|null>(null)
+  const [result,setResult]=useState<Result|null>(null)
   const [notice,setNotice]=useState(''),[fileError,setFileError]=useState(''),[reading,setReading]=useState(false),[dragging,setDragging]=useState(false)
   const [pending,setPending]=useState<{text:string;name:string}|null>(null)
   const textarea=useRef<HTMLTextAreaElement>(null),gutter=useRef<HTMLPreElement>(null),picker=useRef<HTMLInputElement>(null),confirm=useRef<HTMLDialogElement>(null)
@@ -13,11 +14,12 @@ export function Workspace({tool,fav,toggle}:{tool:Tool;fav:boolean;toggle:()=>vo
   const busy=Boolean(input.trim())&&(!result||result.source!==input||result.settings!==settings)
   const out=!busy&&input.trim()?result?.out??'':''
   const issue=!busy&&input.trim()?result?.issue:undefined
+  const warning=!busy&&input.trim()?result?.warning:undefined
   useEffect(()=>{mounted.current=true;return()=>{mounted.current=false;readId.current++}},[])
   useEffect(()=>{
     if(!input.trim())return
     let live=true
-    const timer=setTimeout(()=>{processTool(tool,input,settings).then(out=>{if(live)setResult({source:input,settings,out})}).catch(error=>{if(live)setResult({source:input,settings,out:'',issue:errorDetails(error,input)})})},200)
+    const timer=setTimeout(()=>{let warning:string|undefined;processTool(tool,input,settings,value=>{warning=value}).then(out=>{if(live)setResult({source:input,settings,out,warning})}).catch(error=>{if(live)setResult({source:input,settings,out:'',issue:errorDetails(error,input)})})},200)
     return()=>{live=false;clearTimeout(timer)}
   },[input,settings,tool])
   useEffect(()=>{if(pending&&!confirm.current?.open)confirm.current?.showModal()},[pending])
@@ -91,7 +93,7 @@ export function Workspace({tool,fav,toggle}:{tool:Tool;fav:boolean;toggle:()=>vo
           <textarea ref={textarea} id="workspace-input" aria-label="Input" aria-invalid={Boolean(issue)} aria-describedby={issue?'input-error':undefined} wrap="off" spellCheck={false} placeholder="Tempel atau ketik di sini" className={body+' min-w-0 resize-none whitespace-pre'} value={input} onChange={event=>{change(event.target.value)}} onScroll={event=>{if(gutter.current)gutter.current.scrollTop=event.currentTarget.scrollTop}}/>
         </div></div>
       <div className="pane" aria-busy={busy}><div className="bar"><span>Hasil</span><span role="status" className="workspace-status">{busy?'Memproses input…':issue?'Input tidak valid':out?'Siap':''}</span></div>
-        {busy?<p className={body+' text-muted'}>Menyiapkan hasil. Input tetap bisa diedit.</p>:issue?<div id="input-error" role="alert" className="workspace-error input-error"><p>{issue.message}</p>{issue.line!==undefined&&<p>Baris {issue.line}, kolom {issue.column}</p>}{issue.offset!==undefined&&<button className="btn" onClick={locate}>Temukan error di input</button>}</div>:!out?<p className={body+' text-muted'}>Hasil muncul di sini.</p>:tool.view?<iframe width="640" height="480" title="Pratinjau" sandbox={tool.id==='html'?'allow-scripts':''} srcDoc={out} className="workspace-preview min-h-0 w-full flex-1"/>:<pre aria-label="Hasil teks" className={body+' whitespace-pre-wrap break-words'}>{out}</pre>}
+        {busy?<p className={body+' text-muted'}>Menyiapkan hasil. Input tetap bisa diedit.</p>:issue?<div id="input-error" role="alert" className="workspace-error input-error"><p>{issue.message}</p>{issue.line!==undefined&&<p>Baris {issue.line}, kolom {issue.column}</p>}{issue.offset!==undefined&&<button className="btn" onClick={locate}>Temukan error di input</button>}</div>:!out?<p className={body+' text-muted'}>Hasil muncul di sini.</p>:<>{warning&&<p role="status" className="file-hint">{warning}</p>}{tool.view?<iframe width="640" height="480" title="Pratinjau" sandbox={tool.id==='html'?'allow-scripts':''} srcDoc={out} className="workspace-preview min-h-0 w-full flex-1"/>:<pre aria-label="Hasil teks" className={body+' whitespace-pre-wrap break-words'}>{out}</pre>}</>}
       </div>
     </div>
     <dialog ref={confirm} className="tool-dialog replace-dialog" aria-labelledby="replace-title" onCancel={()=>setPending(null)} onClose={()=>setPending(null)}><h2 id="replace-title">Ganti input yang sudah diedit?</h2><p>File <strong>{pending?.name}</strong> akan mengganti input saat ini. Input sebelumnya akan hilang.</p><div><button className="btn" autoFocus onClick={()=>{confirm.current?.close();setPending(null)}}>Batal</button><button className="btn primary" onClick={()=>{if(pending)applyFile(pending.text,pending.name);confirm.current?.close();setPending(null)}}>Ganti input</button></div></dialog>

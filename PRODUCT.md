@@ -24,6 +24,7 @@ Mengumpulkan tool pemrosesan teks dalam satu aplikasi browser. Pengunjung memili
 - Bahasa antarmuka Indonesia; nama tool dan sintaks kode mempertahankan istilah aslinya.
 - Impor satu file UTF-8 hingga 5 MiB lewat picker atau drag-and-drop, konfirmasi penggantian input, dan unduh hasil sesuai format tool.
 - Pengaturan JSON/YAML/SQL/Case Converter, toolbar seleksi WhatsApp, dan lokasi error JSON/YAML disetujui pengguna.
+- Formatter JSON mempertahankan presisi angka dan kunci duplikat; editor memberi peringatan duplikat tanpa membuang pasangan. YAML mempertahankan komentar dan integer besar. CSV menolak baris tidak konsisten dan menangani sel multiline. Base64 memproses UTF-8 dalam blok.
 - Tidak menambah draft lokal, riwayat input, PWA/offline, atau tool baru. Input dan pengaturan bersifat sementara di memori.
 
 ## Brand Commitments
