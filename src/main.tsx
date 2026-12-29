@@ -1,11 +1,14 @@
 import {Component,useEffect,useRef,useState,type CSSProperties,type ReactNode} from 'react'
 import {createRoot} from 'react-dom/client'
 import {tools,type Tool} from './tools'
+import type {EditorControls,EditorAction} from './Workspace'
+import {useToolNavigation} from './use-tool-navigation'
 import './style.css'
 
 const loadWorkspace=()=>import('./Workspace').then(module=>module.Workspace)
 const loadLanding=()=>import('./Landing').then(module=>module.default)
 const cats=[...new Set(tools.map(t=>t.cat))]
+const aliases:Record<string,string>={json:'beautify prettify minify',yaml:'yml config',sql:'query database',csv:'excel spreadsheet tabel',b64:'base64 encode decode',time:'epoch tanggal',diff:'compare bandingkan',md:'markdown md',wa:'chat pesan whatsapp',env:'dotenv environment',regex:'regular expression regex'}
 const load=():string[]=>{
   try{
     const stored:unknown=JSON.parse(localStorage.getItem('fav')??'[]')
@@ -36,8 +39,9 @@ class Boundary extends Component<{children:ReactNode},{bad:boolean}>{
   render(){return this.state.bad?<RouteError/>:this.props.children}
 }
 function App(){
-  const [hash,setHash]=useState(location.hash),[q,setQ]=useState(''),[fav,setFav]=useState(load)
-  const dlg=useRef<HTMLDialogElement>(null)
+  const {hash,trackEdits,navigate,followLink}=useToolNavigation()
+  const [q,setQ]=useState(''),[fav,setFav]=useState(load),[actions,setActions]=useState<EditorAction[]>([])
+  const dlg=useRef<HTMLDialogElement>(null),search=useRef<HTMLInputElement>(null),origin=useRef<HTMLElement|null>(null),editorControls=useRef<EditorControls>(null)
   const tool=tools.find(t=>'#'+t.id===hash)
   const [Workspace,setWorkspace]=useState<Awaited<ReturnType<typeof loadWorkspace>>|null>(null)
   const [Landing,setLanding]=useState<Awaited<ReturnType<typeof loadLanding>>|null>(null)
@@ -50,31 +54,65 @@ function App(){
     return()=>{active=false}
   },[route,Workspace,Landing])
   const loading=failedRoute===route?<RouteError/>:<div className={tool?'min-w-0 flex-1':'landing-main'} aria-busy="true"><p role="status" className="p-8">Memuat FormatDeck…</p></div>
-  useEffect(()=>{const h=()=>{setHash(location.hash);dlg.current?.close();scrollTo(0,0)}
-    const k=(e:KeyboardEvent)=>{if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='k'){e.preventDefault();setQ('');if(!dlg.current?.open)dlg.current?.showModal()}}
-    addEventListener('hashchange',h);addEventListener('keydown',k);return()=>{removeEventListener('hashchange',h);removeEventListener('keydown',k)}},[])
+  const openPalette=()=>{
+    if(dlg.current?.open||document.querySelector('dialog[open]'))return
+    origin.current=document.activeElement instanceof HTMLElement?document.activeElement:null
+    setActions(editorControls.current?.actions??[]);setQ('');dlg.current?.showModal();search.current?.focus()
+  }
+  useEffect(()=>{
+    const key=(event:KeyboardEvent)=>{
+      if(event.defaultPrevented||event.isComposing||event.altKey||event.shiftKey||!(event.ctrlKey||event.metaKey)||event.key.toLowerCase()!=='k')return
+      if(document.querySelector('dialog[open]:not(#tool-palette)'))return
+      event.preventDefault();openPalette()
+    }
+    addEventListener('keydown',key)
+    return()=>removeEventListener('keydown',key)
+  },[])
+  useEffect(()=>{if(dlg.current?.open)dlg.current.close()},[hash])
+  useEffect(()=>{if(tool&&Workspace)editorControls.current?.focusInput()},[tool,Workspace])
   const toggle=(id:string)=>{const n=fav.includes(id)?fav.filter(x=>x!==id):[...fav,id];setFav(n);try{localStorage.setItem('fav',JSON.stringify(n))}catch{}}
-  const found=tools.filter(t=>(t.name+t.cat).toLowerCase().includes(q.toLowerCase()))
-  const link=(t:Tool)=><a key={t.id} href={'#'+t.id} aria-current={t===tool?'page':undefined} className="tool-nav-link block rounded-md px-2 py-1 text-sm hover:bg-hover">{t.name}</a>
-  const group=(title:string,list:Tool[])=>list.length>0&&<section key={title}><h2 className="mb-1 mt-4 px-2 text-sm font-bold">{title}</h2>{list.map(link)}</section>
-  return <div className={tool?'workspace-page':'landing-page'}>
+  const terms=q.toLowerCase().trim().split(/\s+/)
+  const matches=(text:string)=>terms.every(term=>text.toLowerCase().includes(term))
+  const found=tools.filter(t=>matches(`${t.name} ${t.cat} ${t.id} ${aliases[t.id]??''}`))
+  const matchingActions=actions.filter(action=>matches(`${action.label} ${action.keywords}`))
+  const runAction=(action:EditorAction)=>{
+    if(action.disabled)return
+    dlg.current?.close();action.run()
+  }
+  const link=(t:Tool,inPalette=false)=><a key={t.id} href={'#'+t.id} aria-current={t===tool?'page':undefined} className="tool-nav-link block rounded-md px-2 py-1 text-sm hover:bg-hover" onClick={inPalette&&t===tool?event=>{if(!event.altKey&&!event.ctrlKey&&!event.metaKey&&!event.shiftKey)dlg.current?.close()}:undefined}>{t.name}</a>
+  const group=(title:string,list:Tool[])=>list.length>0&&<section key={title}><h2 className="mb-1 mt-4 px-2 text-sm font-bold">{title}</h2>{list.map(t=>link(t))}</section>
+  return <div className={tool?'workspace-page':'landing-page'} onClick={followLink}>
     <Field/>
     <header className={tool?'workspace-header absolute inset-x-0 top-0 z-20 flex h-14 items-center justify-between border-b border-line px-4':'landing-header'}>
       <a href="#" className={tool?'workspace-brand inline-flex min-h-11 items-center font-bold tracking-tight':'landing-brand'}><span>Format</span><span className="brand-deck">Deck</span><span className={tool?'hidden':'brand-suffix'}> / tools</span></a>
       <nav aria-label="Navigasi utama" className={tool?'':'landing-nav'}>
         {!tool&&<button className="catalog-nav" onClick={()=>document.getElementById('katalog')?.scrollIntoView()}>Katalog tool</button>}
-        <button className={tool?'btn text-sm text-muted':'landing-search'} onClick={()=>{setQ('');dlg.current?.showModal()}}>Cari tool <kbd className="kbd">Ctrl K</kbd></button>
+        <button className={tool?'btn text-sm text-muted':'landing-search'} onClick={openPalette}>Cari tool <kbd className="kbd">Ctrl K</kbd></button>
       </nav>
     </header>
     {tool?<div className="flex min-h-dvh flex-col pt-14 md:h-dvh md:flex-row">
-      <label className="workspace-menu-label px-4 py-3" htmlFor="workspace-tool">Pilih tool<select id="workspace-tool" className="workspace-menu" value={tool.id} onChange={event=>{location.hash=event.target.value}}>{cats.map(category=><optgroup key={category} label={category}>{tools.filter(item=>item.cat===category).map(item=><option key={item.id} value={item.id}>{item.name}</option>)}</optgroup>)}</select></label>
+      <label className="workspace-menu-label px-4 py-3" htmlFor="workspace-tool">Pilih tool<select id="workspace-tool" className="workspace-menu" value={tool.id} onChange={event=>{navigate('#'+event.currentTarget.value)}}>{cats.map(category=><optgroup key={category} label={category}>{tools.filter(item=>item.cat===category).map(item=><option key={item.id} value={item.id}>{item.name}</option>)}</optgroup>)}</select></label>
       <nav aria-label="Daftar tool" className="workspace-nav hidden w-60 shrink-0 overflow-auto border-r border-line bg-panel px-3 pb-6 md:block">{group('Favorit',tools.filter(t=>fav.includes(t.id)))}{cats.map(c=>group(c,tools.filter(t=>t.cat===c)))}</nav>
-      {Workspace?<Boundary key={tool.id}><Workspace tool={tool} fav={fav.includes(tool.id)} toggle={()=>toggle(tool.id)}/></Boundary>:loading}
+      {Workspace?<Boundary key={tool.id}><Workspace tool={tool} fav={fav.includes(tool.id)} toggle={()=>toggle(tool.id)} onDirtyChange={trackEdits} controls={editorControls}/></Boundary>:loading}
     </div>:Landing?<Boundary><Landing/></Boundary>:loading}
-    <dialog ref={dlg} aria-label="Cari tool" className="tool-dialog m-auto max-h-[70dvh] w-[min(32rem,92vw)] p-3">
-      <div className="dialog-heading"><label htmlFor="tool-search">Cari tool</label><button className="btn" onClick={()=>dlg.current?.close()}>Tutup</button></div>
-      <input id="tool-search" autoFocus aria-label="Cari tool" placeholder="Nama tool atau kategori" value={q} onChange={e=>setQ(e.target.value)} onKeyDown={e=>{if(e.key==='Enter'&&found[0]){location.hash=found[0].id;dlg.current?.close()}}} className="mb-2 w-full rounded-md border border-line bg-canvas p-2"/>
-      {found.length?found.map(link):<p className="p-2 text-muted">Tidak ada tool yang cocok.</p>}
+    <dialog id="tool-palette" ref={dlg} aria-label="Palet perintah" onClose={()=>{
+      setActions([]);setQ('')
+      if(document.querySelector('dialog[open]'))return
+      if(origin.current?.isConnected)origin.current.focus({preventScroll:true})
+      else editorControls.current?.focusInput()
+    }} className="tool-dialog m-auto max-h-[70dvh] w-[min(32rem,92vw)] p-3">
+      <div className="dialog-heading"><label htmlFor="tool-search">Cari tool atau aksi</label><button className="btn" onClick={()=>dlg.current?.close()}>Tutup</button></div>
+      <input id="tool-search" ref={search} autoFocus placeholder="Contoh: beautify, undo" value={q} onChange={event=>setQ(event.target.value)} onKeyDown={event=>{
+        if(event.key!=='Enter'||event.nativeEvent.isComposing)return
+        event.preventDefault()
+        const action=matchingActions.find(item=>!item.disabled)
+        if(q.trim()&&action)runAction(action)
+        else if(found[0]&&navigate('#'+found[0].id))dlg.current?.close()
+        else if(action)runAction(action)
+      }} className="mb-2 w-full rounded-md border border-line bg-canvas p-2"/>
+      {matchingActions.length>0&&<div role="group" aria-label="Aksi editor">{matchingActions.map(action=><button key={action.label} className="palette-action" disabled={action.disabled} onClick={()=>runAction(action)}>{action.label}</button>)}</div>}
+      {found.map(t=>link(t,true))}
+      {!found.length&&!matchingActions.length&&<p className="p-2 text-muted">Tidak ada tool atau aksi yang cocok.</p>}
     </dialog>
   </div>
 }

@@ -77,11 +77,11 @@ Pengukuran lokal `/#json`: median lima cold load dengan Chromium 161, viewport 1
 
 ## 5. Editor dan perlindungan input
 
-- [ ] Prioritaskan konfirmasi saat meninggalkan input yang sudah diedit, termasuk tautan, pencarian, pemilih mobile, serta Back/Forward. Membatalkan navigasi harus menjaga URL dan isi editor tetap konsisten.
-- [ ] Tambahkan pencarian dan penggantian, undo/redo, word wrap, statistik baris dan byte, fullscreen serta pembagi panel dengan kontrol keyboard. Mulai dari textarea native; evaluasi editor tambahan hanya jika syntax highlighting atau folding membutuhkannya.
-- [ ] Perluas `Ctrl/Cmd+K` dengan alias dan aksi. Pertahankan pintasan sistem dan akses tanpa mouse.
+- [x] Lindungi input yang berubah saat berpindah lewat tautan, palet perintah, pemilih mobile, atau Back/Forward. Batal mempertahankan URL dan isi editor. Browser juga diberi peringatan saat halaman ditutup atau dimuat ulang.
+- [x] Tambahkan cari/ganti literal, undo/redo dalam memori, word wrap, statistik baris dan byte, layar penuh, serta slider panel yang bisa dipakai dengan keyboard. Tetap gunakan textarea native.
+- [x] Perluas `Ctrl/Cmd+K` dengan alias dan aksi editor. Pertahankan pintasan sistem yang tidak terkait dan kembalikan fokus saat dialog ditutup.
 
-**Lulus jika:** alur impor, edit, batal pindah, salin dan unduh berfungsi di desktop dan mobile. Fokus kembali ke kontrol yang benar. Tidak ada draft persisten.
+**Status:** alur editor, batal navigasi, dan impor/unduh pada ukuran desktop serta mobile lulus di Chromium, Firefox, dan WebKit lokal. Tes Chromium juga mencakup clipboard dan anggaran bundle Phase 4. Tidak ada draft persisten.
 
 ## 6. Alur antartool
 

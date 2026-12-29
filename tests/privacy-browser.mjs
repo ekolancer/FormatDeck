@@ -3,6 +3,7 @@ import {readFile} from 'node:fs/promises'
 import {chromium} from 'playwright'
 import {preview} from 'vite'
 import {checkRendering} from './rendering-browser.mjs'
+import {checkEditor} from './editor-browser.mjs'
 
 const target=process.env.FORMATDECK_BASE_URL?new URL(process.env.FORMATDECK_BASE_URL):null
 if(target&&(target.protocol!=='https:'||target.href!==target.origin+'/'))throw new Error('FORMATDECK_BASE_URL must be an HTTPS origin without credentials, path, query, or fragment.')
@@ -97,6 +98,7 @@ try{
   await input.fill(fixture.replace('Preview fixture','Preview diperbarui'))
   await staticFrame.getByRole('heading',{name:'Preview diperbarui'}).waitFor()
   assert.equal(await optIn.isChecked(),false)
+  page.on('dialog',dialog=>dialog.accept())
 
   for(const [id,selector,expected] of [['md','h1','Judul'],['wa','b','Pengumuman'],['latex','math',null],['mermaid','svg',null]]){
     await page.goto(origin+'/#'+id)
@@ -117,7 +119,7 @@ try{
   assert.deepEqual(errors,[])
   assert.deepEqual(unexpected,[])
   console.log(`PASS (${target?.origin??'local build'}): CSP, local assets, preview isolation and opt-in, copy/download, parsers, and workers.`)
-  if(!target)await checkRendering(browser,origin)
+  if(!target){await checkRendering(browser,origin);await checkEditor(browser,origin)}
 }finally{
   await browser?.close()
   if(host)await new Promise((resolve,reject)=>host.httpServer.close(error=>error?reject(error):resolve()))
