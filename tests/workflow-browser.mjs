@@ -96,6 +96,42 @@ export async function checkWorkflow(browser,origin){
     await diff.getByRole('alert').getByText(/batas kerja Text Diff/).waitFor()
     await diff.getByRole('button',{name:'Tutup perbandingan'}).click()
     assert.ok(await output.isVisible())
+
+    await page.goto(`${origin}/#json-csv`)
+    const rows='[{"nama":"","id":9007199254740993,"aktif":true}]'
+    await input.fill(rows)
+    await page.getByText(/CSV tidak membawa tipe/).waitFor()
+    const csvDownload=page.waitForEvent('download')
+    await page.getByRole('button',{name:'Unduh hasil'}).click()
+    const csvFile=await csvDownload
+    assert.equal(csvFile.suggestedFilename(),'formatdeck-json-csv.csv')
+    const csv=await readFile(await csvFile.path(),'utf8')
+    assert.equal(csv,'"nama","id","aktif"\r\n"","9007199254740993","true"')
+    await menu.click()
+    await destinations.getByRole('button',{name:'CSV ke JSON'}).click()
+    await output.getByText(/9007199254740993/).waitFor()
+    assert.deepEqual(JSON.parse(await output.textContent()),[{nama:'',id:'9007199254740993',aktif:'true'}])
+
+    await page.goto(`${origin}/#yaml-json`)
+    const yamlSource='folder:\n  id: 9007199254740993\n  label: "<b>literal</b>"\n  long: '+ 'x'.repeat(66000)
+    await input.fill(yamlSource)
+    await output.getByText(/9007199254740993/).waitFor()
+    const json=await output.textContent()
+    await menu.click()
+    await destinations.getByRole('button',{name:'JSON Tree Viewer'}).click()
+    const tree=page.frameLocator('iframe[title="Pratinjau"]')
+    const branch=tree.getByText('"folder": {3}',{exact:true})
+    const id=tree.getByText('"id": 9007199254740993',{exact:true})
+    await branch.waitFor()
+    assert.equal(await id.isVisible(),false)
+    await branch.click()
+    await id.waitFor()
+    assert.equal(await tree.locator('b').count(),0)
+    const jsonDownload=page.waitForEvent('download')
+    await page.getByRole('button',{name:'Unduh hasil'}).click()
+    const jsonFile=await jsonDownload
+    assert.equal(jsonFile.suggestedFilename(),'formatdeck-json-tree.json')
+    assert.equal(await readFile(await jsonFile.path(),'utf8'),json)
   }finally{await context.close()}
-  console.log('PASS: format suggestions, guarded fresh-result handoff, text comparison, and import to YAML download.')
+  console.log('PASS: guarded workflow, text comparison, CSV round trip, YAML conversion, and interactive JSON tree export.')
 }

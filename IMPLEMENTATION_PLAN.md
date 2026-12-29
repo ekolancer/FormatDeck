@@ -91,13 +91,14 @@ Pengukuran lokal `/#json`: median lima cold load dengan Chromium 161, viewport 1
 
 **Status:** regresi mencakup pilihan format ambigu, batal pindah tanpa kehilangan input, blokir hasil lama, transfer sekali, dan alur impor JSON sampai unduh YAML tanpa membulatkan angka.
 
-## 7–8. Backlog dengan persetujuan produk
+## 7. Tool data tambahan
 
-[PRODUCT.md](./PRODUCT.md) saat ini mengecualikan tool baru, draft, riwayat dan PWA. Revisi batasan secara eksplisit sebelum mengerjakan fitur tersebut.
+- [x] **Gelombang pertama:** JSON Tree Viewer, JSON ↔ CSV, dan YAML ke JSON. Pengguna menyetujui angka/boolean pada JSON ke CSV dengan peringatan perubahan tipe; `null` dan struktur bersarang ditolak. Output CSV ke JSON seluruhnya bertipe string. Konversi YAML menolak bentuk yang tidak dapat direpresentasikan secara aman dalam JSON.
+- [ ] **Gelombang kedua:** JSON Schema Validator, JSON Path dan Cron Builder dengan pratinjau jadwal serta zona waktu. Di luar cakupan gelombang pertama; perlu persetujuan terpisah.
 
-1. **Gelombang pertama:** JSON Tree Viewer, JSON ↔ CSV, YAML ke JSON. Tentukan aturan untuk nilai kosong, tipe angka, objek bersarang dan data yang tidak bisa direpresentasikan tanpa kehilangan informasi.
-2. **Gelombang kedua:** JSON Schema Validator, JSON Path dan Cron Builder dengan pratinjau jadwal serta zona waktu. Pilih berdasarkan kebutuhan pengguna yang dikonfirmasi.
-3. **Offline:** evaluasi cache aset aplikasi saja, pembaruan versi dan pemulihan cache. Jangan cache dokumen pengguna. Sinkronisasi akun atau dokumen perlu keputusan arsitektur dan privasi terpisah; tidak termasuk rilis ini.
+## 8. Offline dan lintas perangkat
+
+Evaluasi cache aset aplikasi saja, pembaruan versi dan pemulihan cache. Jangan cache dokumen pengguna. Sinkronisasi akun atau dokumen perlu keputusan arsitektur dan privasi terpisah; tidak termasuk rilis ini.
 
 ## Checklist setiap rilis
 

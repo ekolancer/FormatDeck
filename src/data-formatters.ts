@@ -1,12 +1,18 @@
 import {loadModule} from './load-module'
 export type JsonIndent='2'|'4'|'tab'
 
-export async function formatJsonText(input:string,indent:JsonIndent='2',minify=false,onWarning?:(warning?:string)=>void):Promise<string>{
+export function parseJsonTree(input:string,{parseTree,printParseErrorCode,ParseErrorCode}:typeof import('jsonc-parser')){
   if(!input.trim())throw Object.assign(new SyntaxError('JSON document must not be empty'),{pos:input.length})
-  const {applyEdits,createScanner,format,parseTree,printParseErrorCode,ParseErrorCode,SyntaxKind}=await loadModule(()=>import('jsonc-parser'))
   const errors:import('jsonc-parser').ParseError[]=[]
   const tree=parseTree(input,errors,{allowTrailingComma:false,disallowComments:true})
   if(errors.length||!tree){const first=errors[0],message=first?.error===ParseErrorCode.InvalidCommentToken?'Comments are not allowed':first?`${printParseErrorCode(first.error)} at position ${first.offset}`:'JSON document must not be empty';throw Object.assign(new SyntaxError(message),{pos:first?.offset??input.length})}
+  return tree
+}
+
+export async function formatJsonText(input:string,indent:JsonIndent='2',minify=false,onWarning?:(warning?:string)=>void):Promise<string>{
+  const parser=await loadModule(()=>import('jsonc-parser'))
+  const {applyEdits,createScanner,format,SyntaxKind}=parser
+  const tree=parseJsonTree(input,parser)
   const duplicateOffsets:number[]=[]
   const visit=(node:import('jsonc-parser').Node)=>{
     if(node.type==='object'){

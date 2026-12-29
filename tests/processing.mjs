@@ -8,11 +8,11 @@ try{
   const {formatJsonText,formatYamlText,formatCsvMarkdown}=await server.ssrLoadModule('/src/data-formatters.ts')
   const {detectFormats}=await server.ssrLoadModule('/src/format-hints.ts')
   const {compareText}=await server.ssrLoadModule('/src/text-diff.ts')
-  assert.deepEqual(detectFormats('{"count":9007199254740993}'),['json','yaml'])
-  assert.deepEqual(detectFormats('{"long":"'+'x'.repeat(9000)+'"}'),['json','yaml'])
+  assert.deepEqual(detectFormats('{"count":9007199254740993}'),['json','yaml','json-tree'])
+  assert.deepEqual(detectFormats('{"long":"'+'x'.repeat(9000)+'"}'),['json','yaml','json-tree'])
   assert.deepEqual(detectFormats('x'.repeat(8192)+'\nSELECT id FROM t'),[])
-  assert.deepEqual(detectFormats('color: blue\nspace: large'),['yaml'])
-  assert.deepEqual(detectFormats('name;note\nBudi;"x;y"'),['csv'])
+  assert.deepEqual(detectFormats('color: blue\nspace: large'),['yaml','yaml-json'])
+  assert.deepEqual(detectFormats('name;note\nBudi;"x;y"'),['csv','csv-json'])
   assert.deepEqual(detectFormats('{"count":}'),[])
   assert.equal(compareText('a\n=====\nb\n','a\n=====\nc\n'),'  a\n  =====\n- b\n+ c\n  ')
   assert.throws(()=>compareText('a\n'.repeat(2000),'b\n'.repeat(2000)),/Teks terlalu panjang/)
@@ -65,6 +65,41 @@ try{
   await assert.rejects(run('diff',Array.from({length:2001},(_,i)=>'a'+i).join('\n')+'\n=====\n'+Array.from({length:2000},(_,i)=>'b'+i).join('\n')),/Teks terlalu panjang/)
   const repeated=Array(200).fill('line').join('\n')+'\n=====\n'+Array(200).fill('line').join('\n')
   assert.equal(await run('diff',repeated),tool('diff').run(repeated))
+  let csvWarning
+  const csvInput='[{"nombre":"","id":9007199254740993,"flag":true},{"flag":false,"id":-0,"nombre":"linea\\r\\nnueva"}]'
+  const csv=await processTool(tool('json-csv'),csvInput,defaultSettings,message=>{csvWarning=message})
+  assert.match(csvWarning,/konversi/)
+  assert.deepEqual(JSON.parse(await run('csv-json',csv)),[
+    {nombre:'',id:'9007199254740993',flag:'true'},{nombre:'linea\r\nnueva',id:'-0',flag:'false'}
+  ])
+  assert.deepEqual(JSON.parse(await run('csv-json','head\r\n""\r\n')),[{head:''}])
+  assert.deepEqual(JSON.parse(await run('csv-json','__proto__\tcount\nplain\t0012')),[{['__proto__']:'plain',count:'0012'}])
+  for(const [input,message] of [['[{"k":null}]',/kehilangan tipe/],['[{"k":[1]}]',/kehilangan tipe/],['[{"k":1},{"lain":2}]',/harus sama/],['[{"k":1,"k":2}]',/duplikat/],['[{"k":" =2+2"}]',/formula spreadsheet/]]){
+    await assert.rejects(run('json-csv',input),message)
+  }
+  await assert.rejects(run('csv-json','a,b\n'),/hanya berisi header/)
+  await assert.rejects(run('csv-json','a,a\n1,2'),/duplikat/)
+  await assert.rejects(run('csv-json','a,b\n1'),/Jumlah kolom/)
+  await assert.rejects(run('csv-json','a\n"unfinished'),/CSV tidak valid/)
+  await assert.rejects(run('csv-json','k'.repeat(800)+'\n'+'a\n'.repeat(7000)),/batas ukuran/)
+  const yamlJson=await run('yaml-json','id: 9007199254740993\nprecise: 0.1234567890123456789\nexp: 1e400\nnegative: -0\nempty: ""\nfallback: null\nvalues:\n  - true\n  - 0x10\n  - +.5')
+  assert.match(yamlJson,/"id": 9007199254740993/)
+  assert.match(yamlJson,/"precise": 0\.1234567890123456789/)
+  assert.match(yamlJson,/"exp": 1e400/)
+  assert.match(yamlJson,/"negative": -0/)
+  assert.deepEqual(JSON.parse(yamlJson).values,[true,16,0.5])
+  assert.equal(JSON.parse(yamlJson).empty,'')
+  assert.equal(JSON.parse(yamlJson).fallback,null)
+  assert.equal(await run('yaml-json','""'),'""')
+  for(const [input,message] of [['x: &value 1\ny: *value',/anchor|alias/i],['infinite: .inf',/Infinity/],['7: numeric key',/Kunci YAML/],['a: 1\n---\nb: 2',/multiple/i],['---\n',/kosong/]]){
+    await assert.rejects(run('yaml-json',input),message)
+  }
+  const tree=await run('json-tree','{"x":9007199254740993,"x":"<b>literal</b>","nest":[-0]}')
+  assert.match(tree,/9007199254740993/)
+  assert.match(tree,/&lt;b&gt;literal&lt;\/b&gt;/)
+  assert.equal(tree.match(/"x":/g)?.length,2)
+  assert.doesNotMatch(tree,/<b>/)
+  await assert.rejects(run('json-tree','['+'0,'.repeat(5000)+'0]'),/5\.000 simpul/)
   const diagnostic=async(id,input)=>{
     let caught
     try{await run(id,input)}catch(error){caught=error}
@@ -238,7 +273,7 @@ try{
   assert.equal(decodeTextFile(new Uint8Array(MAX_FILE_BYTES).fill(65)).length,MAX_FILE_BYTES)
   assert.throws(()=>decodeTextFile(new Uint8Array(MAX_FILE_BYTES+1).fill(65)),/5 MiB/)
 
-  const metadata={json:['json','application/json'],jwt:['json','application/json'],invisible:['json','application/json'],yaml:['yaml','application/yaml'],sql:['sql','application/sql'],csv:['md','text/markdown'],wa:['txt','text/plain;charset=utf-8'],ts:['ts','text/plain;charset=utf-8'],md:['html','text/html;charset=utf-8'],html:['html','text/html;charset=utf-8'],latex:['html','text/html;charset=utf-8'],mermaid:['svg','image/svg+xml']}
+  const metadata={'json-tree':['json','application/json'],'json-csv':['csv','text/csv;charset=utf-8'],'csv-json':['json','application/json'],'yaml-json':['json','application/json'],json:['json','application/json'],jwt:['json','application/json'],invisible:['json','application/json'],yaml:['yaml','application/yaml'],sql:['sql','application/sql'],csv:['md','text/markdown'],wa:['txt','text/plain;charset=utf-8'],ts:['ts','text/plain;charset=utf-8'],md:['html','text/html;charset=utf-8'],html:['html','text/html;charset=utf-8'],latex:['html','text/html;charset=utf-8'],mermaid:['svg','image/svg+xml']}
   for(const id of [...tools.map(tool=>tool.id),'unknown','__proto__']){
     const [extension,mime]=Object.hasOwn(metadata,id)?metadata[id]:['txt','text/plain']
     assert.deepEqual(outputFile(id),{extension,mime})

@@ -32,7 +32,7 @@ export async function processTool(tool:Tool,input:string,settings:Settings,onWar
       if(settings.textCase==='camel')return words.map((word,index)=>index?cap(word):word).join('')
       return words.join(settings.textCase==='snake'?'_':'-')
     }
-    default:return tool.run(input)
+    default:return tool.run(input,onWarning)
   }
 }
 
@@ -172,7 +172,8 @@ export function decodeTextFile(bytes:Uint8Array):string{
 }
 export function outputFile(toolId:string):{extension:string;mime:string}{
   switch(toolId){
-    case 'json':case 'jwt':case 'invisible':return {extension:'json',mime:'application/json'}
+    case 'json':case 'json-tree':case 'csv-json':case 'yaml-json':case 'jwt':case 'invisible':return {extension:'json',mime:'application/json'}
+    case 'json-csv':return {extension:'csv',mime:'text/csv;charset=utf-8'}
     case 'yaml':return {extension:'yaml',mime:'application/yaml'}
     case 'sql':return {extension:'sql',mime:'application/sql'}
     case 'csv':return {extension:'md',mime:'text/markdown'}

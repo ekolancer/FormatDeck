@@ -8,7 +8,7 @@ import './style.css'
 const loadWorkspace=()=>import('./Workspace').then(module=>module.Workspace)
 const loadLanding=()=>import('./Landing').then(module=>module.default)
 const cats=[...new Set(tools.map(t=>t.cat))]
-const aliases:Record<string,string>={json:'beautify prettify minify',yaml:'yml config',sql:'query database',csv:'excel spreadsheet tabel',b64:'base64 encode decode',time:'epoch tanggal',diff:'compare bandingkan',md:'markdown md',wa:'chat pesan whatsapp',env:'dotenv environment',regex:'regular expression regex'}
+const aliases:Record<string,string>={json:'beautify prettify minify',yaml:'yml config',sql:'query database',csv:'excel spreadsheet tabel',b64:'base64 encode decode',time:'epoch tanggal',diff:'compare bandingkan',md:'markdown md',wa:'chat pesan whatsapp',env:'dotenv environment',regex:'regular expression regex','json-tree':'tree pohon struktur','json-csv':'export spreadsheet','csv-json':'import spreadsheet','yaml-json':'yml convert'}
 const load=():string[]=>{
   try{
     const stored:unknown=JSON.parse(localStorage.getItem('fav')??'[]')

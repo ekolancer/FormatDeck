@@ -1,7 +1,7 @@
 import {loadModule} from './load-module'
 import {formatTextDiff} from './text-diff'
 
-export type Tool={id:string;cat:string;name:string;sample:string;view?:'html';run:(s:string)=>string|Promise<string>}
+export type Tool={id:string;cat:string;name:string;sample:string;view?:'html';run:(s:string,onWarning?:(message:string)=>void)=>string|Promise<string>}
 const esc=(s:string)=>s.replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]!))
 const ip=(n:number)=>[24,16,8,0].map(b=>(n>>>b)&255).join('.')
 const unb64=(s:string)=>new TextDecoder().decode(Uint8Array.from(atob(s.replace(/-/g,'+').replace(/_/g,'/')),c=>c.charCodeAt(0)))
@@ -41,6 +41,11 @@ return `Netmask: ${ip(mask)}\nWildcard: ${ip(~mask>>>0)}\nNetwork: ${ip(net)}\nB
 ]
 
 const add=(id:string,cat:string,name:string,sample:string,run:Tool['run'],view?:'html')=>tools.push({id,cat,name,sample,run,view})
+add('json-tree','Dev','JSON Tree Viewer','{"nama":"FormatDeck","tool":{"format":["JSON","YAML"]}}',async s=>(await loadModule(()=>import('./data-converters'))).renderJsonTree(s),'html')
+add('json-csv','Dokumen','JSON ke CSV','[{"nama":"Budi","aktif":true},{"nama":"Sari","aktif":false}]',async(s,onWarning)=>(await loadModule(()=>import('./data-converters'))).jsonToCsv(s,onWarning))
+add('csv-json','Dokumen','CSV ke JSON','nama,kota\nBudi,Jakarta',async s=>(await loadModule(()=>import('./data-converters'))).csvToJson(s))
+add('yaml-json','Dev','YAML ke JSON','nama: FormatDeck\nformat:\n  - JSON\n  - YAML',async s=>(await loadModule(()=>import('./data-converters'))).yamlToJson(s))
+
 const words=(s:string)=>s.replace(/([a-z0-9])([A-Z])/g,'$1 $2').split(/[^\p{L}\p{N}]+/u).filter(Boolean).map(w=>w.toLowerCase())
 const cap=(w:string)=>w.charAt(0).toUpperCase()+w.slice(1)
 

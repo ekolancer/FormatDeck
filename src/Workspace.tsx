@@ -40,7 +40,8 @@ export function Workspace({tool,fav,toggle,onDirtyChange,controls,initialInput,o
   const warning=!busy&&input.trim()?result?.warning:undefined
   const loadFailed=Boolean(issue&&result?.loadFailed)
   const ready=Boolean(out&&!issue&&!reading&&!pending)
-  const exportText=tool.id==='wa'?input:out
+  const exportText=tool.id==='wa'||tool.id==='json-tree'?input:out
+  const blocksTransfer=Boolean(warning&&tool.id==='json')
   const destinations=(resultDestinations[tool.id]??[]).flatMap(id=>tools.find(candidate=>candidate.id===id)??[])
   const transferred=useRef(initialInput!==undefined)
   useEffect(()=>{if(transferred.current)onDirtyChange?.(true)},[onDirtyChange])
@@ -337,10 +338,10 @@ export function Workspace({tool,fav,toggle,onDirtyChange,controls,initialInput,o
           {onOpenWith&&destinations.length>0&&<details className="result-destinations">
             <summary className="btn">Buka hasil dengan…</summary>
             <div role="group" aria-label="Tujuan hasil">
-              {destinations.map(candidate=><button className="btn" key={candidate.id} disabled={!ready||Boolean(warning)} onClick={()=>{
-                if(ready&&!warning)transfer(candidate.id,exportText)
+              {destinations.map(candidate=><button className="btn" key={candidate.id} disabled={!ready||blocksTransfer} onClick={()=>{
+                if(ready&&!blocksTransfer)transfer(candidate.id,exportText)
               }}>{candidate.name}</button>)}
-              {warning&&<p>Perbaiki kunci duplikat sebelum meneruskan hasil.</p>}
+              {blocksTransfer&&<p>Perbaiki kunci duplikat sebelum meneruskan hasil.</p>}
             </div>
           </details>}
           <button ref={compareButton} className="btn" onClick={openComparison} disabled={!ready}>Bandingkan</button>

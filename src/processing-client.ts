@@ -13,7 +13,7 @@ export function shouldUseWorker(toolId:string,input:string):boolean{
     const lines=parts.map(part=>part.replace(/^\n|\n$/g,'').split('\n').length)
     return lines[0]*lines[1]>=40_000
   }
-  return input.length>=64*1024&&['json','yaml','sql','csv','b64'].includes(toolId)
+  return input.length>=64*1024&&['json','yaml','sql','csv','b64','json-tree','json-csv','csv-json','yaml-json'].includes(toolId)
 }
 
 export function processInWorker(tool:Tool,input:string,settings:Settings,signal:AbortSignal,onWarning?:(warning?:string)=>void):Promise<string>{

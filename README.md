@@ -1,5 +1,5 @@
 # FormatDeck
-Kumpulan 26 formatter dan viewer yang berjalan sepenuhnya di browser.
+Kumpulan 30 formatter, converter, dan viewer yang berjalan sepenuhnya di browser.
 
 Landing page gelap di `/` menampilkan demo JSON interaktif, showcase WhatsApp/Markdown, katalog kartu visual dengan filter kategori dan pencarian, serta alur input–hasil–salin. Tombol **Buka formatter** membuka WhatsApp Formatter di `/#wa`; landing dan editor memakai tema hitam netral, font Inter, serta aksen biru sesuai [DESIGN.md](./DESIGN.md). Konten preview HTML tetap pada permukaan terang agar hasil dokumen terbaca. Pencarian tersedia lewat **Cari tool** atau `Ctrl/Cmd+K`, dengan tombol **Tutup** dan dukungan Escape. Pada layar kecil, editor menyediakan **Pilih tool**.
 
@@ -24,10 +24,19 @@ Komponen landing: `src/Landing.tsx` (susunan halaman), `src/Hero.tsx` (hero dan 
 
 Editor ada di `src/Workspace.tsx`; routing pemrosesan ada di `src/processing.ts`, Web Worker module di `src/processing.worker.ts`, dan klien serta ambang worker di `src/processing-client.ts`. JSON/YAML/SQL/CSV/Base64 dengan input minimal 64 KiB memakai worker; Text Diff memakai worker mulai 40.000 sel kerja atau input 64 KiB. Input lebih kecil diproses langsung. Worker dihentikan saat input berubah atau proses dibatalkan, dengan batas waktu 30 detik. Input tetap di editor dan tidak disimpan sebagai draft. Parser dimuat sesuai kebutuhan. Base64 memproses byte per blok; Text Diff memakai matriks satu blok typed array yang dibatasi 4 juta sel. Regex tetap memakai worker dan timeout tersendiri.
 
+## Tool data tambahan
+
+- **JSON Tree Viewer** (`/#json-tree`): buka/tutup cabang dengan keyboard atau klik. Token angka dan kunci berulang tetap terlihat. Salin dan unduh memakai JSON asli. Pratinjau dibatasi 5.000 simpul dan kedalaman 100.
+- **JSON ke CSV** (`/#json-csv`): menerima array objek datar dengan kolom yang sama dan nama kolom unik. String kosong dipertahankan; `null`, objek, dan array ditolak. Token angka dan boolean ditulis tanpa pembulatan, dengan peringatan bahwa CSV tidak membawa tipe dan spreadsheet bisa menafsirkan nilainya. Teks yang menyerupai formula ditolak, bukan diubah diam-diam.
+- **CSV ke JSON** (`/#csv-json`): wajib punya header dengan nama kolom unik dan tidak kosong, serta minimal satu record. Setiap nilai menjadi string, termasuk sel kosong, `0012`, dan `true`. Koma, titik koma, dan tab terdeteksi otomatis; kolom tak konsisten ditolak.
+- **YAML ke JSON** (`/#yaml-json`): menerima satu dokumen YAML 1.2 dengan kunci teks. Nilai JSON dipertahankan tanpa pembulatan; notasi numerik khusus YAML disesuaikan saat diperlukan. Komentar tidak ikut. Alias, anchor, merge key, tag eksplisit, NaN, dan Infinity ditolak.
+
+Tool baru tetap lokal. Input dan output dibatasi 5 MiB; input besar diproses di worker.
+
 ## Alur antartool
 
 - **Saran format** membaca maksimal 8.192 unit teks dari awal input, secara lokal. Saran bukan validasi; jika ada beberapa kemungkinan, pilih tool sendiri. **Gunakan …** membuka tool pilihan dengan input asli.
-- **Buka hasil dengan…** meneruskan hasil JSON ke YAML atau TypeScript. Hasil yang masih diproses, tidak valid, atau memiliki kunci duplikat tidak dapat diteruskan. WhatsApp meneruskan teks asli ke Text Cleaner, bukan HTML pratinjau. Transfer maksimum 5 MiB, hanya sekali lewat memori, tanpa URL, clipboard, atau penyimpanan. Membatalkan perpindahan mempertahankan input.
+- **Buka hasil dengan…** meneruskan hasil JSON ke YAML, TypeScript, CSV, atau JSON Tree Viewer. YAML bisa diteruskan ke YAML ke JSON, dan hasil konversi tabel bisa diteruskan ke tool terkait. Hasil yang masih diproses, tidak valid, atau memiliki kunci duplikat tidak dapat diteruskan. WhatsApp meneruskan teks asli ke Text Cleaner, bukan HTML pratinjau. Transfer maksimum 5 MiB, hanya sekali lewat memori, tanpa URL, clipboard, atau penyimpanan. Membatalkan perpindahan mempertahankan input.
 - **Bandingkan** menampilkan diff per baris antara input dan teks yang disalin atau diunduh, dengan batas kerja Text Diff. Hasilnya menunjukkan perubahan teks, bukan kesetaraan makna.
 
 ## Privasi dan deployment
