@@ -6,6 +6,7 @@ export type WorkerRequest={id:string;input:string;settings:Settings}|{before:str
 type WorkerResult={result?:string;warning?:string;error?:{name:string;message:string;pos?:number;linePos?:{line:number;col:number}[]}}
 
 export function shouldUseWorker(toolId:string,input:string):boolean{
+  if(toolId==='json-schema'||toolId==='json-path'||toolId==='cron-builder')return true
   if(toolId==='diff'){
     if(input.length>=64*1024)return true
     const parts=input.split(/^=====$/m)

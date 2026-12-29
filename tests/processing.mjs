@@ -100,6 +100,39 @@ try{
   assert.equal(tree.match(/"x":/g)?.length,2)
   assert.doesNotMatch(tree,/<b>/)
   await assert.rejects(run('json-tree','['+'0,'.repeat(5000)+'0]'),/5\.000 simpul/)
+  const schema=JSON.stringify({type:'object',required:['id'],properties:{id:{$ref:'#/definitions/id'}},definitions:{id:{type:'integer'}}})
+  assert.equal(JSON.parse(await run('json-schema','{"id":1}',{schema})).valid,true)
+  const schemaReport=JSON.parse(await run('json-schema','{"id":"1"}',{schema}))
+  assert.equal(schemaReport.valid,false)
+  assert.ok(schemaReport.kesalahan.some(item=>item.lokasi==='#/id'&&item.aturan==='type'))
+  await assert.rejects(run('json-schema','{}',{schema:'{"type":"typo"}'}),/Schema tidak valid/)
+  await assert.rejects(run('json-schema','{}',{schema:'{"$ref":"https://example.invalid/schema"}'}),/Referensi eksternal/)
+  await assert.rejects(run('json-schema','{}',{schema:'{"definitions":{"unused":{"$ref":"#/missing"}}}'}),/tidak ditemukan/)
+  await assert.rejects(run('json-schema','{"id":9007199254740993}',{schema}),/presisi/)
+  await assert.rejects(run('json-schema','{"id":1,"id":2}',{schema}),/duplikat/)
+
+  const pathInput=JSON.stringify({items:[{value:1},{value:5}],"a'b\\\n\"":true})
+  const matches=JSON.parse(await run('json-path',pathInput,{jsonPath:'$.items[?@.value > 1].value'}))
+  assert.deepEqual(matches,[{path:"$['items'][1]['value']",value:5}])
+  const keyMatch=JSON.parse(await run('json-path',pathInput,{jsonPath:'$.*'})).find(match=>match.value===true)
+  assert.equal(keyMatch.path,"$['a\\'b\\\\\\n\"']")
+  assert.match(await run('json-path','{"big":9007199254740993}',{jsonPath:'$.big'}),/"value": 9007199254740993/)
+  assert.equal(await run('json-path',pathInput,{jsonPath:'$.missing'}),'[]')
+  await assert.rejects(run('json-path','{"items":[9007199254740993]}',{jsonPath:'$.items[?@ > 1]'}),/presisi/)
+  await assert.rejects(run('json-path','[0'+',0'.repeat(5000)+']',{jsonPath:'$[*]'}),/5\.000 kecocokan/)
+  await assert.rejects(run('json-path','{}',{jsonPath:'$['}))
+
+  const {previewCron}=await server.ssrLoadModule('/src/cron-builder.ts')
+  const friday=new Date('2026-12-25T02:00:00Z')
+  const weekdays=await previewCron('0 8 * * 1-5','Asia/Jakarta',friday)
+  assert.match(weekdays,/1\. .*2026-12-28T01:00:00\.000Z/)
+  assert.match(weekdays,/5\. .*2027-01-01T01:00:00\.000Z/)
+  const dst=await previewCron('0 8 * * *','America/New_York',new Date('2026-03-07T12:00:00Z'))
+  assert.match(dst,/1\. .*2026-03-07T13:00:00\.000Z/)
+  assert.match(dst,/2\. .*2026-03-08T12:00:00\.000Z/)
+  await assert.rejects(previewCron('60 * * * *','UTC',friday),/rentang kolom/)
+  await assert.rejects(previewCron('@daily','UTC',friday),/lima kolom/)
+  await assert.rejects(previewCron('0 * * * *','Not/AZone',friday),/Zona waktu/)
   const diagnostic=async(id,input)=>{
     let caught
     try{await run(id,input)}catch(error){caught=error}
@@ -175,7 +208,7 @@ try{
   assert.equal(await run('case',text),await tool('case').run(text))
   for(const textCase of Object.keys(cases))assert.equal(await run('case','',{textCase}),'')
   assert.equal(await run('case','élanÜber 99Bottles',{textCase:'snake'}),'élanüber_99_bottles')
-  for(const original of tools.filter(tool=>!['json','yaml','sql','case','csv','b64','diff'].includes(tool.id))){
+  for(const original of tools.filter(tool=>!['json','yaml','sql','case','csv','b64','diff','json-schema','json-path','cron-builder'].includes(tool.id))){
     let calls=0
     const input='unchanged\r\n😀'
     const result=await processTool({...original,run:value=>{calls++;assert.equal(value,input);return original.id==='html'?Promise.resolve('result'):'result'}},input,defaultSettings)
@@ -273,7 +306,7 @@ try{
   assert.equal(decodeTextFile(new Uint8Array(MAX_FILE_BYTES).fill(65)).length,MAX_FILE_BYTES)
   assert.throws(()=>decodeTextFile(new Uint8Array(MAX_FILE_BYTES+1).fill(65)),/5 MiB/)
 
-  const metadata={'json-tree':['json','application/json'],'json-csv':['csv','text/csv;charset=utf-8'],'csv-json':['json','application/json'],'yaml-json':['json','application/json'],json:['json','application/json'],jwt:['json','application/json'],invisible:['json','application/json'],yaml:['yaml','application/yaml'],sql:['sql','application/sql'],csv:['md','text/markdown'],wa:['txt','text/plain;charset=utf-8'],ts:['ts','text/plain;charset=utf-8'],md:['html','text/html;charset=utf-8'],html:['html','text/html;charset=utf-8'],latex:['html','text/html;charset=utf-8'],mermaid:['svg','image/svg+xml']}
+  const metadata={'json-schema':['json','application/json'],'json-path':['json','application/json'],'json-tree':['json','application/json'],'json-csv':['csv','text/csv;charset=utf-8'],'csv-json':['json','application/json'],'yaml-json':['json','application/json'],json:['json','application/json'],jwt:['json','application/json'],invisible:['json','application/json'],yaml:['yaml','application/yaml'],sql:['sql','application/sql'],csv:['md','text/markdown'],wa:['txt','text/plain;charset=utf-8'],ts:['ts','text/plain;charset=utf-8'],md:['html','text/html;charset=utf-8'],html:['html','text/html;charset=utf-8'],latex:['html','text/html;charset=utf-8'],mermaid:['svg','image/svg+xml']}
   for(const id of [...tools.map(tool=>tool.id),'unknown','__proto__']){
     const [extension,mime]=Object.hasOwn(metadata,id)?metadata[id]:['txt','text/plain']
     assert.deepEqual(outputFile(id),{extension,mime})

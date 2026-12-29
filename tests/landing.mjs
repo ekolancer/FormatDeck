@@ -24,7 +24,7 @@ try{
   await writeFile(temporary,sections.output.find(file=>file.type==='chunk'&&file.isEntry).code)
   const {ToolCatalog,ProductShowcase,WorkflowSection}=await import(pathToFileURL(fileURLToPath(temporary)).href+'?sections')
   const catalog=renderToStaticMarkup(createElement(ToolCatalog))
-  for(const id of ['json-tree','json-csv','csv-json','yaml-json'])assert.ok(catalog.includes(`href="#${id}"`),id)
+  for(const id of ['json-tree','json-csv','csv-json','yaml-json','json-schema','json-path','cron-builder'])assert.ok(catalog.includes(`href="#${id}"`),id)
   assert.equal((catalog.match(/aria-pressed="true"/g)||[]).length,1)
   assert.match(catalog,/<label for="catalog-search">Cari di katalog<\/label>/)
   assert.match(catalog,/href="#color"/)

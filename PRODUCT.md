@@ -28,7 +28,8 @@ Mengumpulkan tool pemrosesan teks dalam satu aplikasi browser. Pengunjung memili
 - Editor mendukung pencarian/penggantian literal, undo/redo, word wrap, statistik baris dan byte, layar penuh, serta ukuran panel desktop yang dapat diubah. Pindah tool meminta konfirmasi selama input berubah.
 - Saran format lokal tidak mengganti tool otomatis. Pengguna dapat meneruskan hasil JSON ke YAML/TypeScript, atau teks WhatsApp ke Text Cleaner. Perbandingan input/hasil bersifat tekstual, bukan semantik.
 - Phase 7 gelombang pertama menambah JSON Tree Viewer, konversi dua arah JSON/CSV, dan YAML ke JSON. CSV menerima angka dan boolean dengan peringatan perubahan tipe, serta menolak `null` dan nilai bersarang. CSV ke JSON mempertahankan nilai sebagai teks.
-- Input, pengaturan, dan undo/redo hanya berada di memori. Transfer antartool berlaku sekali. Tidak ada draft persisten, riwayat lintas tool, atau PWA/offline. Tool di luar gelombang pertama belum disetujui.
+- Phase 7 gelombang kedua menambah JSON Schema Validator Draft-07, JSONPath Explorer, dan Cron Builder dengan pratinjau jadwal di zona waktu pilihan. Validasi dan pratinjau diproses lokal; referensi schema eksternal tidak dimuat dan Cron Builder tidak menjalankan tugas.
+- Input, pengaturan, dan undo/redo hanya berada di memori. Transfer antartool berlaku sekali. Tidak ada draft persisten, riwayat lintas tool, atau PWA/offline.
 
 ## Brand Commitments
 

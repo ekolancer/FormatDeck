@@ -103,6 +103,14 @@ button:active:not(:disabled),a[href]:active{transform:translateY(1px)}
 .workspace-menu-label{display:flex;align-items:center;gap:12px;color:var(--color-muted);font-size:12px}
 .workspace-settings{display:flex;flex-wrap:wrap;align-items:center;gap:12px 24px;border-bottom:1px solid var(--color-line);padding:8px 16px 12px}
 .workspace-settings legend{padding-top:8px;font-size:12px;color:var(--color-muted)}
+.analysis-settings{flex-shrink:0}
+.analysis-settings p{flex-basis:100%;font-size:12px;color:var(--color-muted)}
+.analysis-settings .schema-label,.analysis-settings .query-label{flex:1 1 20rem;min-width:0;display:grid;gap:4px}
+.analysis-settings textarea,.analysis-settings input:not([type=file]){width:100%;min-width:0;min-height:44px;border:1px solid var(--color-line);border-radius:var(--radius-control);background:var(--color-canvas);padding:8px 10px;font:13px/1.5 var(--font-mono)}
+.analysis-settings textarea{max-height:22dvh;resize:vertical}
+.cron-fields{flex-basis:100%;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,7rem),1fr));gap:8px}
+.cron-fields label{display:grid;grid-template-rows:1fr auto;align-items:end}
+
 .workspace-settings label{display:flex;align-items:center;flex-wrap:wrap;gap:8px;font-size:12px}
 .workspace-settings select{min-height:44px;max-width:100%;border:1px solid var(--color-line);border-radius:var(--radius-control);background:var(--color-canvas);padding:8px 12px;color:var(--color-ink)}
 .settings-checkbox{min-height:44px;cursor:pointer}

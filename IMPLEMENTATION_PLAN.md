@@ -94,7 +94,7 @@ Pengukuran lokal `/#json`: median lima cold load dengan Chromium 161, viewport 1
 ## 7. Tool data tambahan
 
 - [x] **Gelombang pertama:** JSON Tree Viewer, JSON ↔ CSV, dan YAML ke JSON. Pengguna menyetujui angka/boolean pada JSON ke CSV dengan peringatan perubahan tipe; `null` dan struktur bersarang ditolak. Output CSV ke JSON seluruhnya bertipe string. Konversi YAML menolak bentuk yang tidak dapat direpresentasikan secara aman dalam JSON.
-- [ ] **Gelombang kedua:** JSON Schema Validator, JSON Path dan Cron Builder dengan pratinjau jadwal serta zona waktu. Di luar cakupan gelombang pertama; perlu persetujuan terpisah.
+- [x] **Gelombang kedua:** JSON Schema Validator Draft-07 dengan referensi lokal, JSONPath Explorer RFC 9535 dengan lokasi dan nilai, serta Cron Builder lima kolom dengan preset dan pratinjau jadwal per zona waktu. Pemrosesan di browser melalui worker; tidak ada eksekusi jadwal atau permintaan schema eksternal.
 
 ## 8. Offline dan lintas perangkat
 

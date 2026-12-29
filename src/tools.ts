@@ -1,3 +1,4 @@
+import {jsonPathSample,schemaSample} from './analysis-options'
 import {loadModule} from './load-module'
 import {formatTextDiff} from './text-diff'
 
@@ -45,6 +46,10 @@ add('json-tree','Dev','JSON Tree Viewer','{"nama":"FormatDeck","tool":{"format":
 add('json-csv','Dokumen','JSON ke CSV','[{"nama":"Budi","aktif":true},{"nama":"Sari","aktif":false}]',async(s,onWarning)=>(await loadModule(()=>import('./data-converters'))).jsonToCsv(s,onWarning))
 add('csv-json','Dokumen','CSV ke JSON','nama,kota\nBudi,Jakarta',async s=>(await loadModule(()=>import('./data-converters'))).csvToJson(s))
 add('yaml-json','Dev','YAML ke JSON','nama: FormatDeck\nformat:\n  - JSON\n  - YAML',async s=>(await loadModule(()=>import('./data-converters'))).yamlToJson(s))
+
+add('json-schema','Dev','JSON Schema Validator','{"id":1}',async s=>(await loadModule(()=>import('./json-analysis'))).validateJsonSchema(s,schemaSample))
+add('json-path','Dev','JSONPath Explorer','{"items":[{"nama":"Budi"},{"nama":"Sari"}]}',async s=>(await loadModule(()=>import('./json-analysis'))).exploreJsonPath(s,jsonPathSample))
+add('cron-builder','Ops','Cron Builder','0 8 * * 1-5',async s=>(await loadModule(()=>import('./cron-builder'))).previewCron(s))
 
 const words=(s:string)=>s.replace(/([a-z0-9])([A-Z])/g,'$1 $2').split(/[^\p{L}\p{N}]+/u).filter(Boolean).map(w=>w.toLowerCase())
 const cap=(w:string)=>w.charAt(0).toUpperCase()+w.slice(1)

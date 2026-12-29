@@ -24,6 +24,6 @@ export function detectFormats(input:string):string[]{
 }
 
 export const resultDestinations:Readonly<Record<string,readonly string[]>>={
-  json:['yaml','ts','json-tree','json-csv'],yaml:['yaml-json'],
+  json:['yaml','ts','json-tree','json-csv','json-schema','json-path'],yaml:['yaml-json'],
   'json-csv':['csv-json'],'csv-json':['json-tree'],'yaml-json':['json-tree'],wa:['clean']
 }

@@ -1,5 +1,5 @@
 # FormatDeck
-Kumpulan 30 formatter, converter, dan viewer yang berjalan sepenuhnya di browser.
+Kumpulan 33 formatter, converter, dan viewer yang berjalan sepenuhnya di browser.
 
 Landing page gelap di `/` menampilkan demo JSON interaktif, showcase WhatsApp/Markdown, katalog kartu visual dengan filter kategori dan pencarian, serta alur input–hasil–salin. Tombol **Buka formatter** membuka WhatsApp Formatter di `/#wa`; landing dan editor memakai tema hitam netral, font Inter, serta aksen biru sesuai [DESIGN.md](./DESIGN.md). Konten preview HTML tetap pada permukaan terang agar hasil dokumen terbaca. Pencarian tersedia lewat **Cari tool** atau `Ctrl/Cmd+K`, dengan tombol **Tutup** dan dukungan Escape. Pada layar kecil, editor menyediakan **Pilih tool**.
 
@@ -31,12 +31,18 @@ Editor ada di `src/Workspace.tsx`; routing pemrosesan ada di `src/processing.ts`
 - **CSV ke JSON** (`/#csv-json`): wajib punya header dengan nama kolom unik dan tidak kosong, serta minimal satu record. Setiap nilai menjadi string, termasuk sel kosong, `0012`, dan `true`. Koma, titik koma, dan tab terdeteksi otomatis; kolom tak konsisten ditolak.
 - **YAML ke JSON** (`/#yaml-json`): menerima satu dokumen YAML 1.2 dengan kunci teks. Nilai JSON dipertahankan tanpa pembulatan; notasi numerik khusus YAML disesuaikan saat diperlukan. Komentar tidak ikut. Alias, anchor, merge key, tag eksplisit, NaN, dan Infinity ditolak.
 
-Tool baru tetap lokal. Input dan output dibatasi 5 MiB; input besar diproses di worker.
+Konverter dan tree viewer tetap lokal. Input dan output dibatasi 5 MiB; input besar diproses di worker.
+
+- **JSON Schema Validator** (`/#json-schema`): tempel atau impor Draft-07 di pengaturan, lalu isi data pada panel Input. Referensi `$ref` lokal didukung; referensi eksternal ditolak tanpa permintaan jaringan. Hasil JSON memuat status dan maksimal 100 rincian kesalahan. Ukuran schema dibatasi 32.768 unit UTF-16.
+- **JSONPath Explorer** (`/#json-path`): jalankan ekspresi RFC 9535, misalnya `$.items[?@.id > 1].id`. Hasil JSON berisi path dan nilai, maksimal 5.000 kecocokan atau 5 MiB. Query tanpa filter mempertahankan token angka asli. Validator dan query berfilter menolak kunci duplikat serta angka yang tidak aman untuk perbandingan JavaScript; query tanpa filter juga menolak kunci duplikat.
+- **Cron Builder** (`/#cron-builder`): pakai preset atau edit lima kolom numerik. Pilih zona waktu IANA yang tersedia untuk melihat hingga lima jadwal berikutnya, dalam waktu lokal dan UTC. Jika tanggal dan hari dalam minggu dibatasi, keduanya mengikuti aturan OR parser. Alat hanya mempratinjau jadwal, tidak menjalankan tugas.
+
+Ketiga tool analisis memakai worker lokal dengan batas waktu 30 detik. Meta-schema Draft-07 dibundel dari Ajv v8.17.1 dengan [lisensi MIT](./public/licenses/ajv.txt).
 
 ## Alur antartool
 
 - **Saran format** membaca maksimal 8.192 unit teks dari awal input, secara lokal. Saran bukan validasi; jika ada beberapa kemungkinan, pilih tool sendiri. **Gunakan …** membuka tool pilihan dengan input asli.
-- **Buka hasil dengan…** meneruskan hasil JSON ke YAML, TypeScript, CSV, atau JSON Tree Viewer. YAML bisa diteruskan ke YAML ke JSON, dan hasil konversi tabel bisa diteruskan ke tool terkait. Hasil yang masih diproses, tidak valid, atau memiliki kunci duplikat tidak dapat diteruskan. WhatsApp meneruskan teks asli ke Text Cleaner, bukan HTML pratinjau. Transfer maksimum 5 MiB, hanya sekali lewat memori, tanpa URL, clipboard, atau penyimpanan. Membatalkan perpindahan mempertahankan input.
+- **Buka hasil dengan…** meneruskan hasil JSON ke YAML, TypeScript, CSV, atau JSON Tree Viewer. YAML bisa diteruskan ke YAML ke JSON, dan hasil konversi tabel bisa diteruskan ke tool terkait. JSON juga bisa diteruskan ke JSON Schema Validator atau JSONPath Explorer. Hasil yang masih diproses, tidak valid, atau memiliki kunci duplikat tidak dapat diteruskan. WhatsApp meneruskan teks asli ke Text Cleaner, bukan HTML pratinjau. Transfer maksimum 5 MiB, hanya sekali lewat memori, tanpa URL, clipboard, atau penyimpanan. Membatalkan perpindahan mempertahankan input.
 - **Bandingkan** menampilkan diff per baris antara input dan teks yang disalin atau diunduh, dengan batas kerja Text Diff. Hasilnya menunjukkan perubahan teks, bukan kesetaraan makna.
 
 ## Privasi dan deployment

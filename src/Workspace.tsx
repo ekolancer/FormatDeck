@@ -5,6 +5,8 @@ import {defaultSettings,processTool,errorDetails,formatSelection,MAX_FILE_BYTES,
 import {compareInWorker,processInWorker,shouldUseWorker} from './processing-client'
 import {detectFormats,resultDestinations} from './format-hints'
 import {htmlPreviewDocument,staticPreviewMarkup} from './preview'
+import {AnalysisSettings} from './AnalysisSettings'
+import {jsonPathSample,schemaSample} from './analysis-options'
 
 const exceedsInputLimit=(text:string)=>text.length>MAX_FILE_BYTES||(text.length>MAX_FILE_BYTES/3&&new TextEncoder().encode(text).byteLength>MAX_FILE_BYTES)
 
@@ -93,9 +95,13 @@ export function Workspace({tool,fav,toggle,onDirtyChange,controls,initialInput,o
     }
     if(gutter.current)gutter.current.scrollTop=el.scrollTop
   }
+  const analysisChanged=(options:Settings)=>
+    tool.id==='json-schema'&&(options.schema??schemaSample)!==schemaSample||
+    tool.id==='json-path'&&(options.jsonPath??jsonPathSample)!==jsonPathSample||
+    tool.id==='cron-builder'&&(options.cronZone??'Asia/Jakarta')!=='Asia/Jakarta'
   const applyText=(text:string,baseline=saved)=>{
     revision.current++;dirty.current=true;setHtmlScripts(false);setResult(null);setInput(text);setNotice('');setFileError('');setFlowNotice('')
-    onDirtyChange?.(text!==baseline)
+    onDirtyChange?.(text!==baseline||analysisChanged(settings))
   }
   const change=(text:string,selection?:EditorSelection,before=snapshot(),kind?:string,baseline=saved)=>{
     if(exceedsInputLimit(text)){
@@ -108,7 +114,7 @@ export function Workspace({tool,fav,toggle,onDirtyChange,controls,initialInput,o
   }
   const applyFile=(text:string,name:string)=>{
     if(change(text,undefined,snapshot(),undefined,text)){
-      editorHistory.breakGroup();setSaved(text);onDirtyChange?.(false);dirty.current=true;setNotice('File '+name+' dibuka.');textarea.current?.focus()
+      editorHistory.breakGroup();setSaved(text);onDirtyChange?.(analysisChanged(settings));dirty.current=true;setNotice('File '+name+' dibuka.');textarea.current?.focus()
     }
   }
   const restore=(direction:'undo'|'redo')=>{
@@ -190,7 +196,11 @@ export function Workspace({tool,fav,toggle,onDirtyChange,controls,initialInput,o
       setFindNotice(all?'Semua kecocokan diganti.':'Satu kecocokan diganti.')
     }else setFindNotice('Hasil melebihi batas 5 MiB. Input tidak diubah.')
   }
-  const update=<K extends keyof Settings>(key:K,value:Settings[K])=>{setSettings(current=>({...current,[key]:value}));setNotice('')}
+  const update=<K extends keyof Settings>(key:K,value:Settings[K])=>{
+    const next={...settings,[key]:value}
+    setSettings(next);setNotice('')
+    if(key==='schema'||key==='jsonPath'||key==='cronZone')onDirtyChange?.(input!==saved||analysisChanged(next))
+  }
   const runPreview=(frame:HTMLIFrameElement)=>{
     if(loadedPreviews.current.has(frame))return
     loadedPreviews.current.add(frame)
@@ -294,6 +304,7 @@ export function Workspace({tool,fav,toggle,onDirtyChange,controls,initialInput,o
       {tool.id==='sql'&&<><label>Dialek SQL<select value={settings.dialect} onChange={e=>update('dialect',e.target.value as Settings['dialect'])}>{['postgresql','mysql','sqlite','tsql','sql'].map(value=><option key={value} value={value}>{value==='tsql'?'Transact-SQL':value==='sql'?'SQL standar':value==='postgresql'?'PostgreSQL':value==='mysql'?'MySQL':'SQLite'}</option>)}</select></label><label>Keyword<select value={settings.keywordCase} onChange={e=>update('keywordCase',e.target.value as Settings['keywordCase'])}><option value="upper">UPPERCASE</option><option value="lower">lowercase</option><option value="preserve">Pertahankan</option></select></label></>}
       {tool.id==='case'&&<label>Format teks<select value={settings.textCase} onChange={e=>update('textCase',e.target.value as Settings['textCase'])}><option value="all">Semua format</option><option value="upper">UPPERCASE</option><option value="lower">lowercase</option><option value="title">Title Case</option><option value="camel">camelCase</option><option value="snake">snake_case</option><option value="kebab">kebab-case</option></select></label>}
     </fieldset>}
+    <AnalysisSettings key={tool.id} id={tool.id} input={input} settings={settings} setOption={update} setInput={change} onError={setFileError}/>
     <div className="file-hint"><span>{reading?'Membaca file…':'Buka atau jatuhkan satu file teks UTF-8, maksimum 5 MiB. Input tidak disimpan sebagai draft.'}</span><span role="status">{notice}</span></div>
     {onOpenWith&&suggestions.length>0&&<div className="editor-actions workspace-flow" role="group" aria-label="Saran format">
       <span>{suggestions.length>1?'Beberapa kemungkinan format:':'Kemungkinan format:'}</span>

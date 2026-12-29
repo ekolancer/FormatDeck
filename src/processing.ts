@@ -1,3 +1,4 @@
+import {jsonPathSample,schemaSample} from './analysis-options'
 import {loadModule} from './load-module'
 import {formatTextDiff} from './text-diff'
 import type {Tool} from './tools'
@@ -8,12 +9,18 @@ export type Settings={
   dialect:'postgresql'|'mysql'|'sqlite'|'tsql'|'sql'
   keywordCase:'upper'|'lower'|'preserve'
   textCase:'all'|'upper'|'lower'|'title'|'camel'|'snake'|'kebab'
+  schema?:string
+  jsonPath?:string
+  cronZone?:string
 }
 export const defaultSettings:Settings={indent:'2',minify:false,dialect:'postgresql',keywordCase:'upper',textCase:'all'}
 
 export async function processTool(tool:Tool,input:string,settings:Settings,onWarning?:(warning?:string)=>void):Promise<string>{
   switch(tool.id){
     case 'diff':return formatTextDiff(input)
+    case 'json-schema':return (await loadModule(()=>import('./json-analysis'))).validateJsonSchema(input,settings.schema??schemaSample)
+    case 'json-path':return (await loadModule(()=>import('./json-analysis'))).exploreJsonPath(input,settings.jsonPath??jsonPathSample)
+    case 'cron-builder':return (await loadModule(()=>import('./cron-builder'))).previewCron(input,settings.cronZone)
     case 'json':return (await loadModule(()=>import('./data-formatters'))).formatJsonText(input,settings.indent,settings.minify,onWarning)
     case 'yaml':return (await loadModule(()=>import('./data-formatters'))).formatYamlText(input,settings.indent)
     case 'csv':return (await loadModule(()=>import('./data-formatters'))).formatCsvMarkdown(input)
@@ -172,7 +179,7 @@ export function decodeTextFile(bytes:Uint8Array):string{
 }
 export function outputFile(toolId:string):{extension:string;mime:string}{
   switch(toolId){
-    case 'json':case 'json-tree':case 'csv-json':case 'yaml-json':case 'jwt':case 'invisible':return {extension:'json',mime:'application/json'}
+    case 'json':case 'json-schema':case 'json-path':case 'json-tree':case 'csv-json':case 'yaml-json':case 'jwt':case 'invisible':return {extension:'json',mime:'application/json'}
     case 'json-csv':return {extension:'csv',mime:'text/csv;charset=utf-8'}
     case 'yaml':return {extension:'yaml',mime:'application/yaml'}
     case 'sql':return {extension:'sql',mime:'application/sql'}
