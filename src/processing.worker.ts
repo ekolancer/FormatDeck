@@ -1,12 +1,13 @@
-import {processTool,type Settings} from './processing'
+import {processTool} from './processing'
+import type {WorkerRequest} from './processing-client'
+import {compareText} from './text-diff'
 import {tools} from './tools'
-
-type Request={id:string;input:string;settings:Settings}
 type Response={result?:string;warning?:string;error?:{name:string;message:string;pos?:number;linePos?:{line:number;col:number}[]}}
 
-self.onmessage=async(event:MessageEvent<Request>)=>{
-  const {id,input,settings}=event.data
+self.onmessage=async({data}:MessageEvent<WorkerRequest>)=>{
   try{
+    if('before' in data){self.postMessage({result:compareText(data.before,data.after)} satisfies Response);return}
+    const {id,input,settings}=data
     const tool=tools.find(item=>item.id===id)
     if(!tool)throw new Error(`Tool tidak ditemukan: ${id}`)
     let warning:string|undefined

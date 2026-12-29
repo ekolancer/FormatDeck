@@ -26,7 +26,8 @@ Mengumpulkan tool pemrosesan teks dalam satu aplikasi browser. Pengunjung memili
 - Pengaturan JSON/YAML/SQL/Case Converter, toolbar seleksi WhatsApp, dan lokasi error JSON/YAML disetujui pengguna.
 - Formatter JSON mempertahankan presisi angka dan kunci duplikat; editor memberi peringatan duplikat tanpa membuang pasangan. YAML mempertahankan komentar dan integer besar. CSV menolak baris tidak konsisten dan menangani sel multiline. Base64 memproses UTF-8 dalam blok.
 - Editor mendukung pencarian/penggantian literal, undo/redo, word wrap, statistik baris dan byte, layar penuh, serta ukuran panel desktop yang dapat diubah. Pindah tool meminta konfirmasi selama input berubah.
-- Input, pengaturan, dan undo/redo hanya berada di memori selama tool terbuka. Tidak ada draft persisten, riwayat lintas tool, PWA/offline, atau tool baru.
+- Saran format lokal tidak mengganti tool otomatis. Pengguna dapat meneruskan hasil JSON ke YAML/TypeScript, atau teks WhatsApp ke Text Cleaner. Perbandingan input/hasil bersifat tekstual, bukan semantik.
+- Input, pengaturan, dan undo/redo hanya berada di memori. Transfer antartool berlaku sekali. Tidak ada draft persisten, riwayat lintas tool, PWA/offline, atau tool baru.
 
 ## Brand Commitments
 

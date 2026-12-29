@@ -113,6 +113,16 @@ button:active:not(:disabled),a[href]:active{transform:translateY(1px)}
 .workspace-panes{position:relative}
 .editor-actions{display:flex;flex-wrap:wrap;align-items:center;gap:6px;padding:8px 16px;border-bottom:1px solid var(--color-line)}
 .editor-actions .btn{font-size:12px}
+.workspace-flow{font-size:12px;color:var(--color-muted);padding-block:6px}
+.workspace-flow .btn{color:var(--color-ink)}
+.result-destinations{max-width:100%}
+.result-destinations summary{list-style:none}
+.result-destinations summary::-webkit-details-marker{display:none}
+.result-destinations summary::after{content:'▾'}
+.result-destinations>div{display:flex;flex-wrap:wrap;gap:6px;padding-block-start:6px}
+.result-destinations p{width:100%;overflow-wrap:anywhere}
+.workspace-comparison{width:min(54rem,92vw);max-height:85dvh;overflow:auto}
+.workspace-comparison pre{overflow:auto;padding:12px;border:1px solid var(--color-line);border-radius:var(--radius-control);font:13px/1.6 var(--font-mono)}
 .editor-actions .btn[aria-pressed=true]{border-color:var(--color-link);color:var(--color-link)}
 .editor-split{display:none;align-items:center;gap:8px;color:var(--color-muted);font-size:12px}
 .editor-split input{inline-size:100px;block-size:44px;accent-color:var(--color-link)}

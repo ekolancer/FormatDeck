@@ -41,6 +41,7 @@ class Boundary extends Component<{children:ReactNode},{bad:boolean}>{
 function App(){
   const {hash,trackEdits,navigate,followLink}=useToolNavigation()
   const [q,setQ]=useState(''),[fav,setFav]=useState(load),[actions,setActions]=useState<EditorAction[]>([])
+  const [transfer,setTransfer]=useState<{id:string;text:string}|null>(null)
   const dlg=useRef<HTMLDialogElement>(null),search=useRef<HTMLInputElement>(null),origin=useRef<HTMLElement|null>(null),editorControls=useRef<EditorControls>(null)
   const tool=tools.find(t=>'#'+t.id===hash)
   const [Workspace,setWorkspace]=useState<Awaited<ReturnType<typeof loadWorkspace>>|null>(null)
@@ -69,7 +70,11 @@ function App(){
     return()=>removeEventListener('keydown',key)
   },[])
   useEffect(()=>{if(dlg.current?.open)dlg.current.close()},[hash])
-  useEffect(()=>{if(tool&&Workspace)editorControls.current?.focusInput()},[tool,Workspace])
+  useEffect(()=>{
+    if(tool&&Workspace)editorControls.current?.focusInput()
+    setTransfer(null)
+  },[tool,Workspace])
+  const openWith=(id:string,text:string)=>navigate('#'+id,()=>setTransfer({id,text}))
   const toggle=(id:string)=>{const n=fav.includes(id)?fav.filter(x=>x!==id):[...fav,id];setFav(n);try{localStorage.setItem('fav',JSON.stringify(n))}catch{}}
   const terms=q.toLowerCase().trim().split(/\s+/)
   const matches=(text:string)=>terms.every(term=>text.toLowerCase().includes(term))
@@ -93,7 +98,7 @@ function App(){
     {tool?<div className="flex min-h-dvh flex-col pt-14 md:h-dvh md:flex-row">
       <label className="workspace-menu-label px-4 py-3" htmlFor="workspace-tool">Pilih tool<select id="workspace-tool" className="workspace-menu" value={tool.id} onChange={event=>{navigate('#'+event.currentTarget.value)}}>{cats.map(category=><optgroup key={category} label={category}>{tools.filter(item=>item.cat===category).map(item=><option key={item.id} value={item.id}>{item.name}</option>)}</optgroup>)}</select></label>
       <nav aria-label="Daftar tool" className="workspace-nav hidden w-60 shrink-0 overflow-auto border-r border-line bg-panel px-3 pb-6 md:block">{group('Favorit',tools.filter(t=>fav.includes(t.id)))}{cats.map(c=>group(c,tools.filter(t=>t.cat===c)))}</nav>
-      {Workspace?<Boundary key={tool.id}><Workspace tool={tool} fav={fav.includes(tool.id)} toggle={()=>toggle(tool.id)} onDirtyChange={trackEdits} controls={editorControls}/></Boundary>:loading}
+      {Workspace?<Boundary key={tool.id}><Workspace tool={tool} fav={fav.includes(tool.id)} toggle={()=>toggle(tool.id)} onDirtyChange={trackEdits} controls={editorControls} initialInput={transfer?.id===tool.id?transfer.text:undefined} onOpenWith={openWith}/></Boundary>:loading}
     </div>:Landing?<Boundary><Landing/></Boundary>:loading}
     <dialog id="tool-palette" ref={dlg} aria-label="Palet perintah" onClose={()=>{
       setActions([]);setQ('')

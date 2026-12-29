@@ -2,6 +2,7 @@ import {ModuleLoadError} from './load-module'
 import type {Tool} from './tools'
 import type {Settings} from './processing'
 
+export type WorkerRequest={id:string;input:string;settings:Settings}|{before:string;after:string}
 type WorkerResult={result?:string;warning?:string;error?:{name:string;message:string;pos?:number;linePos?:{line:number;col:number}[]}}
 
 export function shouldUseWorker(toolId:string,input:string):boolean{
@@ -16,6 +17,14 @@ export function shouldUseWorker(toolId:string,input:string):boolean{
 }
 
 export function processInWorker(tool:Tool,input:string,settings:Settings,signal:AbortSignal,onWarning?:(warning?:string)=>void):Promise<string>{
+  return runProcessingWorker({id:tool.id,input,settings},signal,onWarning)
+}
+
+export function compareInWorker(before:string,after:string,signal:AbortSignal):Promise<string>{
+  return runProcessingWorker({before,after},signal)
+}
+
+function runProcessingWorker(request:WorkerRequest,signal:AbortSignal,onWarning?:(warning?:string)=>void):Promise<string>{
   return new Promise((resolve,reject)=>{
     if(signal.aborted){reject(new DOMException('Proses dibatalkan','AbortError'));return}
     const worker=new Worker(new URL('./processing.worker.ts',import.meta.url),{type:'module'})
@@ -32,6 +41,6 @@ export function processInWorker(tool:Tool,input:string,settings:Settings,signal:
       resolve(data.result??'')
     }
     worker.onerror=event=>{event.preventDefault();fail(new ModuleLoadError(event.error??event.message))}
-    signal.aborted?abort():worker.postMessage({id:tool.id,input,settings})
+    signal.aborted?abort():worker.postMessage(request)
   })
 }

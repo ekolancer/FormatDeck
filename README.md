@@ -24,6 +24,12 @@ Komponen landing: `src/Landing.tsx` (susunan halaman), `src/Hero.tsx` (hero dan 
 
 Editor ada di `src/Workspace.tsx`; routing pemrosesan ada di `src/processing.ts`, Web Worker module di `src/processing.worker.ts`, dan klien serta ambang worker di `src/processing-client.ts`. JSON/YAML/SQL/CSV/Base64 dengan input minimal 64 KiB memakai worker; Text Diff memakai worker mulai 40.000 sel kerja atau input 64 KiB. Input lebih kecil diproses langsung. Worker dihentikan saat input berubah atau proses dibatalkan, dengan batas waktu 30 detik. Input tetap di editor dan tidak disimpan sebagai draft. Parser dimuat sesuai kebutuhan. Base64 memproses byte per blok; Text Diff memakai matriks satu blok typed array yang dibatasi 4 juta sel. Regex tetap memakai worker dan timeout tersendiri.
 
+## Alur antartool
+
+- **Saran format** membaca maksimal 8.192 unit teks dari awal input, secara lokal. Saran bukan validasi; jika ada beberapa kemungkinan, pilih tool sendiri. **Gunakan …** membuka tool pilihan dengan input asli.
+- **Buka hasil dengan…** meneruskan hasil JSON ke YAML atau TypeScript. Hasil yang masih diproses, tidak valid, atau memiliki kunci duplikat tidak dapat diteruskan. WhatsApp meneruskan teks asli ke Text Cleaner, bukan HTML pratinjau. Transfer maksimum 5 MiB, hanya sekali lewat memori, tanpa URL, clipboard, atau penyimpanan. Membatalkan perpindahan mempertahankan input.
+- **Bandingkan** menampilkan diff per baris antara input dan teks yang disalin atau diunduh, dengan batas kerja Text Diff. Hasilnya menunjukkan perubahan teks, bukan kesetaraan makna.
+
 ## Privasi dan deployment
 
 - Pratinjau default memblokir skrip, sumber jaringan, dan navigasi tautan. Salin dan unduh tetap memakai hasil asli, bukan dokumen pratinjau.

@@ -4,6 +4,7 @@ import {chromium} from 'playwright'
 import {preview} from 'vite'
 import {checkRendering} from './rendering-browser.mjs'
 import {checkEditor} from './editor-browser.mjs'
+import {checkWorkflow} from './workflow-browser.mjs'
 
 const target=process.env.FORMATDECK_BASE_URL?new URL(process.env.FORMATDECK_BASE_URL):null
 if(target&&(target.protocol!=='https:'||target.href!==target.origin+'/'))throw new Error('FORMATDECK_BASE_URL must be an HTTPS origin without credentials, path, query, or fragment.')
@@ -119,7 +120,7 @@ try{
   assert.deepEqual(errors,[])
   assert.deepEqual(unexpected,[])
   console.log(`PASS (${target?.origin??'local build'}): CSP, local assets, preview isolation and opt-in, copy/download, parsers, and workers.`)
-  if(!target){await checkRendering(browser,origin);await checkEditor(browser,origin)}
+  if(!target){await checkRendering(browser,origin);await checkEditor(browser,origin);await checkWorkflow(browser,origin)}
 }finally{
   await browser?.close()
   if(host)await new Promise((resolve,reject)=>host.httpServer.close(error=>error?reject(error):resolve()))

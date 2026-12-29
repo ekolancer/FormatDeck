@@ -1,7 +1,12 @@
 export function formatTextDiff(input:string):string{
   const parts=input.split(/^=====$/m)
   if(parts.length!==2)throw Error('Pisahkan dua teks dengan satu baris =====')
-  const [left,right]=parts.map(value=>value.replace(/^\n|\n$/g,'').split('\n'))
+  const [left,right]=parts.map(value=>value.replace(/^\n|\n$/g,''))
+  return compareText(left,right)
+}
+
+export function compareText(before:string,after:string):string{
+  const left=before.split('\n'),right=after.split('\n')
   if((left.length+1)*(right.length+1)>4e6)throw Error('Teks terlalu panjang')
   const width=right.length+1,lcs=new Uint32Array((left.length+1)*width)
   for(let i=left.length-1;i>=0;i--)for(let j=right.length-1;j>=0;j--){

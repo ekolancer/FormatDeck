@@ -85,11 +85,11 @@ Pengukuran lokal `/#json`: median lima cold load dengan Chromium 161, viewport 1
 
 ## 6. Alur antartool
 
-- [ ] **Deteksi format:** gunakan sampel terbatas dan heuristik lokal. Berikan pilihan jika ambigu; jangan mengganti tool otomatis.
-- [ ] **Buka hasil dengan…:** mulai dari JSON ke YAML dan JSON ke TypeScript. Transfer hanya hasil valid atas tindakan pengguna, lewat memori, bukan URL atau clipboard. Untuk WhatsApp gunakan teks asli, bukan HTML preview.
-- [ ] **Bandingkan:** tampilkan perubahan input dan hasil dengan batas kerja Text Diff. Jangan menyatakan dua dokumen setara hanya berdasarkan tampilan.
+- [x] **Deteksi format:** pakai heuristik lokal pada sampel maksimal 8.192 unit teks. Tampilkan semua kandidat tanpa navigasi otomatis.
+- [x] **Buka hasil dengan…:** JSON ke YAML/TypeScript dan teks WhatsApp ke Text Cleaner. Transfer sekali dalam memori, hanya atas pilihan pengguna. Hasil lama, hasil tidak valid, dan JSON berkunci duplikat tidak diteruskan.
+- [x] **Bandingkan:** tampilkan diff per baris di worker dengan batas 4 juta sel Text Diff. Tidak ada klaim kesetaraan semantik.
 
-**Lulus jika:** input ambigu tidak berpindah sendiri, hasil lama tidak dapat diteruskan, dan pembatalan tidak menghilangkan pekerjaan. Uji satu alur penuh dari impor sampai unduh.
+**Status:** regresi mencakup pilihan format ambigu, batal pindah tanpa kehilangan input, blokir hasil lama, transfer sekali, dan alur impor JSON sampai unduh YAML tanpa membulatkan angka.
 
 ## 7–8. Backlog dengan persetujuan produk
 

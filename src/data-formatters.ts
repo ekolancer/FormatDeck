@@ -36,7 +36,13 @@ export async function formatJsonText(input:string,indent:JsonIndent='2',minify=f
 
 export async function formatYamlText(input:string,indent:'2'|'4'|'tab'='2'):Promise<string>{
   const {LineCounter,Scalar,isMap,isSeq,parseDocument}=await loadModule(()=>import('yaml'))
-  const document=parseDocument(input,{lineCounter:new LineCounter(),intAsBigInt:true})
+  const document=parseDocument(input,{
+    lineCounter:new LineCounter(),intAsBigInt:true,
+    // Keep numeric tokens intact when JSON values cannot round-trip through Number.
+    customTags:tags=>tags.map(tag=>typeof tag!=='string'&&!tag.collection&&(tag.tag==='tag:yaml.org,2002:int'||tag.tag==='tag:yaml.org,2002:float')?{
+      ...tag,stringify:(node,...args)=>node.source??tag.stringify?.(node,...args)??String(node.value)
+    }:tag)
+  })
   if(document.errors.length)throw document.errors[0]
   const visit=(node:typeof document.contents)=>{
     if(isMap(node)){

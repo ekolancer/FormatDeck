@@ -6,6 +6,16 @@ const server=await createServer({root:fileURLToPath(new URL('..',import.meta.url
 try{
   const {defaultSettings,processTool,errorDetails,formatSelection,decodeTextFile,MAX_FILE_BYTES,outputFile}=await server.ssrLoadModule('/src/processing.ts')
   const {formatJsonText,formatYamlText,formatCsvMarkdown}=await server.ssrLoadModule('/src/data-formatters.ts')
+  const {detectFormats}=await server.ssrLoadModule('/src/format-hints.ts')
+  const {compareText}=await server.ssrLoadModule('/src/text-diff.ts')
+  assert.deepEqual(detectFormats('{"count":9007199254740993}'),['json','yaml'])
+  assert.deepEqual(detectFormats('{"long":"'+'x'.repeat(9000)+'"}'),['json','yaml'])
+  assert.deepEqual(detectFormats('x'.repeat(8192)+'\nSELECT id FROM t'),[])
+  assert.deepEqual(detectFormats('color: blue\nspace: large'),['yaml'])
+  assert.deepEqual(detectFormats('name;note\nBudi;"x;y"'),['csv'])
+  assert.deepEqual(detectFormats('{"count":}'),[])
+  assert.equal(compareText('a\n=====\nb\n','a\n=====\nc\n'),'  a\n  =====\n- b\n+ c\n  ')
+  assert.throws(()=>compareText('a\n'.repeat(2000),'b\n'.repeat(2000)),/Teks terlalu panjang/)
   const {shouldUseWorker,processInWorker}=await server.ssrLoadModule('/src/processing-client.ts')
   assert.equal(shouldUseWorker('json','x'.repeat(65535)),false)
   assert.equal(shouldUseWorker('json','x'.repeat(65536)),true)
@@ -101,6 +111,8 @@ try{
   await assert.rejects(formatJsonText(''),/document must not be empty/)
   assert.equal(await run('yaml','a: true\nitems:\n  - one\n  - two'), 'a: true\nitems:\n  - one\n  - two\n')
   assert.equal(await run('yaml','{"a":{"b":1}}'), 'a:\n  b: 1\n')
+  assert.equal(await run('yaml','{"negative":-0,"exp":1e400,"decimal":0.1234567890123456789,"integer":9007199254740993}'),
+    'negative: -0\nexp: 1e400\ndecimal: 0.1234567890123456789\ninteger: 9007199254740993\n')
   const yamlComment='# Konfigurasi\nmode: safe\nitems: [one, two]\nlarge: 9007199254740993\n'
   const yamlFormatted=await run('yaml',yamlComment,{indent:'4'})
   assert.match(yamlFormatted,/# Konfigurasi/);assert.match(yamlFormatted,/9007199254740993/)

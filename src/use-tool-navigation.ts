@@ -49,11 +49,12 @@ export function useToolNavigation(){
     return()=>removeEventListener('beforeunload',protect)
   },[dirty])
 
-  const navigate=(next:string)=>{
+  const navigate=(next:string,onNavigate?:()=>void)=>{
     if(restoring.current)return false
     if(next===current.current)return true
     if(!canLeave())return false
     history.pushState({...history.state,[historyIndex]:++index.current},'',next||'#')
+    onNavigate?.()
     commit(next)
     return true
   }

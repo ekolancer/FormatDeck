@@ -1,23 +1,29 @@
 import {useEffect,useImperativeHandle,useMemo,useRef,useState,type CSSProperties,type DragEvent,type Ref} from 'react'
 import {useEditorHistory,type EditorSelection,type EditorSnapshot} from './editor-history'
-import type {Tool} from './tools'
+import {tools,type Tool} from './tools'
 import {defaultSettings,processTool,errorDetails,formatSelection,MAX_FILE_BYTES,decodeTextFile,outputFile,type Settings} from './processing'
-import {processInWorker,shouldUseWorker} from './processing-client'
+import {compareInWorker,processInWorker,shouldUseWorker} from './processing-client'
+import {detectFormats,resultDestinations} from './format-hints'
 import {htmlPreviewDocument,staticPreviewMarkup} from './preview'
+
+const exceedsInputLimit=(text:string)=>text.length>MAX_FILE_BYTES||(text.length>MAX_FILE_BYTES/3&&new TextEncoder().encode(text).byteLength>MAX_FILE_BYTES)
 
 type Issue=ReturnType<typeof errorDetails>
 type Result={source:string;settings:Settings;out:string;issue?:Issue;warning?:string;cancelled?:boolean;loadFailed?:boolean}
 export type EditorAction={label:string;keywords:string;run:()=>void;disabled?:boolean}
 export type EditorControls={actions:EditorAction[];focusInput:()=>void}
-export function Workspace({tool,fav,toggle,onDirtyChange,controls}:{tool:Tool;fav:boolean;toggle:()=>void;onDirtyChange?:(dirty:boolean)=>void;controls?:Ref<EditorControls>}){
-  const [input,setInput]=useState(tool.sample),[settings,setSettings]=useState<Settings>({...defaultSettings})
+export function Workspace({tool,fav,toggle,onDirtyChange,controls,initialInput,onOpenWith}:{tool:Tool;fav:boolean;toggle:()=>void;onDirtyChange?:(dirty:boolean)=>void;controls?:Ref<EditorControls>;initialInput?:string;onOpenWith?:(id:string,text:string)=>boolean}){
+  const [input,setInput]=useState(initialInput??tool.sample),[settings,setSettings]=useState<Settings>({...defaultSettings})
   const [result,setResult]=useState<Result|null>(null),[htmlScripts,setHtmlScripts]=useState(false)
   const loadedPreviews=useRef(new WeakSet<HTMLIFrameElement>())
   const [notice,setNotice]=useState(''),[fileError,setFileError]=useState(''),[reading,setReading]=useState(false),[dragging,setDragging]=useState(false)
   const [pending,setPending]=useState<{text:string;name:string}|null>(null)
+  const [comparison,setComparison]=useState<{source:Result;text?:string;error?:string}|null>(null)
+  const [flowNotice,setFlowNotice]=useState('')
   const [wrap,setWrap]=useState(false),[split,setSplit]=useState(50),[expanded,setExpanded]=useState(false),[fullScreen,setFullScreen]=useState(false)
   const [query,setQuery]=useState(''),[replacement,setReplacement]=useState(''),[findNotice,setFindNotice]=useState('')
-  const [saved,setSaved]=useState(tool.sample)
+  const [saved,setSaved]=useState<string|null>(initialInput===undefined?tool.sample:null)
+  const suggestions=useMemo(()=>detectFormats(input).flatMap(id=>tools.find(candidate=>candidate.id===id)??[]),[input])
   const bytes=useMemo(()=>new TextEncoder().encode(input).byteLength,[input])
   const lines=useMemo(()=>{let count=1;for(let i=0;i<input.length;i++){const c=input.charCodeAt(i);if(c===10||c===13&&input.charCodeAt(i+1)!==10)count++}return count},[input])
   const lineNumbers=useMemo(()=>Array.from({length:Math.min(lines,5000)},(_,i)=>i+1).join('\n'),[lines])
@@ -25,23 +31,36 @@ export function Workspace({tool,fav,toggle,onDirtyChange,controls}:{tool:Tool;fa
   const findDialog=useRef<HTMLDialogElement>(null),findField=useRef<HTMLInputElement>(null),findSelection=useRef<EditorSelection>({start:0,end:0})
   const beforeEdit=useRef<EditorSnapshot|null>(null),editor=useRef<HTMLElement>(null),fullScreenButton=useRef<HTMLButtonElement>(null)
   const textarea=useRef<HTMLTextAreaElement>(null),gutter=useRef<HTMLPreElement>(null),picker=useRef<HTMLInputElement>(null),confirm=useRef<HTMLDialogElement>(null)
-  const revision=useRef(0),readId=useRef(0),dirty=useRef(false),mounted=useRef(true),dragDepth=useRef(0),cancelRun=useRef<(()=>void)|null>(null)
+  const revision=useRef(0),readId=useRef(0),dirty=useRef(initialInput!==undefined),mounted=useRef(true),dragDepth=useRef(0),cancelRun=useRef<(()=>void)|null>(null)
+  const compareDialog=useRef<HTMLDialogElement>(null),compareRun=useRef<AbortController|null>(null),compareButton=useRef<HTMLButtonElement>(null)
   const [cancelable,setCancelable]=useState(false)
   const busy=Boolean(input.trim())&&(!result||result.source!==input||result.settings!==settings)
   const out=!busy&&input.trim()?result?.out??'':''
   const issue=!busy&&input.trim()?result?.issue:undefined
   const warning=!busy&&input.trim()?result?.warning:undefined
   const loadFailed=Boolean(issue&&result?.loadFailed)
-  useEffect(()=>{mounted.current=true;return()=>{mounted.current=false;readId.current++}},[])
+  const ready=Boolean(out&&!issue&&!reading&&!pending)
+  const exportText=tool.id==='wa'?input:out
+  const destinations=(resultDestinations[tool.id]??[]).flatMap(id=>tools.find(candidate=>candidate.id===id)??[])
+  const transferred=useRef(initialInput!==undefined)
+  useEffect(()=>{if(transferred.current)onDirtyChange?.(true)},[onDirtyChange])
+  useEffect(()=>{
+    mounted.current=true
+    return()=>{mounted.current=false;readId.current++;compareRun.current?.abort()}
+  },[])
+  useEffect(()=>{
+    if(!ready||(comparison&&comparison.source!==result))compareDialog.current?.close()
+  },[ready,result,comparison])
   useEffect(()=>{
     if(!input.trim())return
     let live=true,controller:AbortController|undefined
+    const sourceRevision=revision.current
     const worker=shouldUseWorker(tool.id,input)
     const timer=setTimeout(()=>{
       if(worker){controller=new AbortController();cancelRun.current=()=>controller?.abort();setCancelable(true)}
       let warning:string|undefined
       const job=worker?processInWorker(tool,input,settings,controller!.signal,value=>{warning=value}):processTool(tool,input,settings,value=>{warning=value})
-      job.then(out=>{if(live)setResult({source:input,settings,out,warning})}).catch(error=>{if(live&&error?.name!=='AbortError')setResult({source:input,settings,out:'',issue:errorDetails(error,input),loadFailed:error?.name==='ModuleLoadError'})}).finally(()=>{if(live){cancelRun.current=null;setCancelable(false)}})
+      job.then(out=>{if(live&&sourceRevision===revision.current)setResult({source:input,settings,out,warning})}).catch(error=>{if(live&&sourceRevision===revision.current&&error?.name!=='AbortError')setResult({source:input,settings,out:'',issue:errorDetails(error,input),loadFailed:error?.name==='ModuleLoadError'})}).finally(()=>{if(live){cancelRun.current=null;setCancelable(false)}})
     },200)
     return()=>{live=false;clearTimeout(timer);controller?.abort();cancelRun.current=null;setCancelable(false)}
   },[input,settings,tool])
@@ -74,11 +93,11 @@ export function Workspace({tool,fav,toggle,onDirtyChange,controls}:{tool:Tool;fa
     if(gutter.current)gutter.current.scrollTop=el.scrollTop
   }
   const applyText=(text:string,baseline=saved)=>{
-    revision.current++;dirty.current=true;setHtmlScripts(false);setInput(text);setNotice('');setFileError('')
+    revision.current++;dirty.current=true;setHtmlScripts(false);setResult(null);setInput(text);setNotice('');setFileError('');setFlowNotice('')
     onDirtyChange?.(text!==baseline)
   }
   const change=(text:string,selection?:EditorSelection,before=snapshot(),kind?:string,baseline=saved)=>{
-    if(text.length>MAX_FILE_BYTES||(text.length>MAX_FILE_BYTES/3&&new TextEncoder().encode(text).byteLength>MAX_FILE_BYTES)){
+    if(exceedsInputLimit(text)){
       setFileError('Input melebihi batas 5 MiB. Input sebelumnya tetap disimpan.');return false
     }
     if(text===input)return true
@@ -97,7 +116,7 @@ export function Workspace({tool,fav,toggle,onDirtyChange,controls}:{tool:Tool;fa
   }
   const openFiles=async(files:FileList|File[])=>{
     const id=++readId.current,startRevision=revision.current
-    setFileError('');setNotice('')
+    setFileError('');setNotice('');setFlowNotice('')
     if(files.length!==1){setReading(false);setFileError('Pilih satu file teks UTF-8 setiap kali impor.');return}
     const file=files[0]
     if(file.size>MAX_FILE_BYTES){setReading(false);setFileError('File melebihi batas 5 MiB. Input tidak diubah.');return}
@@ -111,13 +130,13 @@ export function Workspace({tool,fav,toggle,onDirtyChange,controls}:{tool:Tool;fa
     finally{if(mounted.current&&id===readId.current)setReading(false)}
   }
   const drop=(event:DragEvent)=>{event.preventDefault();dragDepth.current=0;setDragging(false);if(event.dataTransfer.files.length)void openFiles(event.dataTransfer.files)}
-  const copy=async()=>{try{await navigator.clipboard.writeText(tool.id==='wa'?input:out);if(mounted.current)setNotice('Hasil disalin')}catch{if(mounted.current)setFileError('Clipboard tidak tersedia. Pilih hasil dan salin manual.')}}
+  const copy=async()=>{try{await navigator.clipboard.writeText(exportText);if(mounted.current)setNotice('Hasil disalin')}catch{if(mounted.current)setFileError('Clipboard tidak tersedia. Pilih hasil dan salin manual.')}}
   const download=()=>{
     setFileError('')
     let url=''
     try{
-      const metadata=outputFile(tool.id),content=tool.id==='wa'?input:out
-      url=URL.createObjectURL(new Blob([content],{type:metadata.mime}))
+      const metadata=outputFile(tool.id)
+      url=URL.createObjectURL(new Blob([exportText],{type:metadata.mime}))
       const link=document.createElement('a');link.href=url;link.download='formatdeck-'+tool.id+'.'+metadata.extension;document.body.append(link);link.click();link.remove()
       setTimeout(()=>URL.revokeObjectURL(url),1000);setNotice('Unduhan hasil dimulai.')
     }catch{if(url)URL.revokeObjectURL(url);setFileError('Unduhan gagal dibuat. Salin hasil atau coba kembali.')}
@@ -226,6 +245,27 @@ export function Workspace({tool,fav,toggle,onDirtyChange,controls}:{tool:Tool;fa
       {label:'Unduh hasil',keywords:'download export ekspor',run:download,disabled:!out||busy||reading}
     ]
   }))
+  const transfer=(id:string,text:string)=>{
+    setFlowNotice('')
+    if(exceedsInputLimit(text)){
+      setFlowNotice('Teks melebihi batas 5 MiB dan tidak bisa diteruskan.');return
+    }
+    onOpenWith?.(id,text)
+  }
+  const openComparison=()=>{
+    const dialog=compareDialog.current
+    if(!ready||!result||!dialog||dialog.open)return
+    compareRun.current?.abort()
+    const controller=new AbortController()
+    compareRun.current=controller
+    setComparison(null);dialog.showModal()
+    if(input===exportText){setComparison({source:result,text:''});return}
+    void compareInWorker(input,exportText,controller.signal).then(text=>{
+      if(!controller.signal.aborted)setComparison({source:result,text})
+    },error=>{
+      if(!controller.signal.aborted)setComparison({source:result,error:error instanceof Error&&error.message==='Teks terlalu panjang'?'Perbandingan melewati batas kerja Text Diff. Gunakan input yang lebih pendek.':'Perbandingan gagal. Input dan hasil tetap tersedia.'})
+    })
+  }
   const body='min-h-0 flex-1 overflow-auto p-3 font-mono text-[13px] leading-6'
   return <main ref={editor} className={'workspace-editor flex min-w-0 flex-1 flex-col bg-panel'+(expanded?' workspace-expanded':'')}>
     <header className="workspace-header flex flex-wrap items-center gap-2 border-b border-line px-4 py-3 text-sm">
@@ -254,7 +294,12 @@ export function Workspace({tool,fav,toggle,onDirtyChange,controls}:{tool:Tool;fa
       {tool.id==='case'&&<label>Format teks<select value={settings.textCase} onChange={e=>update('textCase',e.target.value as Settings['textCase'])}><option value="all">Semua format</option><option value="upper">UPPERCASE</option><option value="lower">lowercase</option><option value="title">Title Case</option><option value="camel">camelCase</option><option value="snake">snake_case</option><option value="kebab">kebab-case</option></select></label>}
     </fieldset>}
     <div className="file-hint"><span>{reading?'Membaca file…':'Buka atau jatuhkan satu file teks UTF-8, maksimum 5 MiB. Input tidak disimpan sebagai draft.'}</span><span role="status">{notice}</span></div>
+    {onOpenWith&&suggestions.length>0&&<div className="editor-actions workspace-flow" role="group" aria-label="Saran format">
+      <span>{suggestions.length>1?'Beberapa kemungkinan format:':'Kemungkinan format:'}</span>
+      {suggestions.map(candidate=>candidate.id===tool.id?<span key={candidate.id}>{candidate.name} (aktif)</span>:<button key={candidate.id} className="btn" onClick={()=>transfer(candidate.id,input)}>Gunakan {candidate.name}</button>)}
+    </div>}
     {fileError&&<p role="alert" className="file-error">{fileError}</p>}
+    {flowNotice&&<p role="status" className="file-hint">{flowNotice}</p>}
     <div className={'workspace-panes grid min-h-0 flex-1 gap-3 p-3'+(dragging?' is-dragging':'')} style={{'--input-width':`${split}%`} as CSSProperties} onDragEnter={event=>{if(event.dataTransfer.types.includes('Files')){event.preventDefault();dragDepth.current++;setDragging(true)}}} onDragOver={event=>{if(event.dataTransfer.types.includes('Files')){event.preventDefault();event.dataTransfer.dropEffect='copy'}}} onDragLeave={()=>{dragDepth.current=Math.max(0,dragDepth.current-1);if(!dragDepth.current)setDragging(false)}} onDrop={drop}>
       <div className="pane"><div className="bar"><label htmlFor="workspace-input">Input</label><span>{lines} baris, {bytes} byte</span></div>
         {tool.id==='wa'&&<div role="group" aria-label="Format teks WhatsApp" className="wa-toolbar">{([['bold','Tebal'],['italic','Miring'],['strike','Coret'],['mono','Monospace'],['quote','Kutipan']] as const).map(([kind,label])=><button key={kind} className="btn" onClick={()=>mark(kind)}>{label}</button>)}</div>}
@@ -288,9 +333,31 @@ export function Workspace({tool,fav,toggle,onDirtyChange,controls}:{tool:Tool;fa
             }} onScroll={event=>{if(gutter.current)gutter.current.scrollTop=event.currentTarget.scrollTop}}/>
         </div></div>
       <div className="pane" aria-busy={busy}><div className="bar"><span>Hasil</span><span role="status" className="workspace-status">{busy?'Memproses input…':issue?(loadFailed?'Modul gagal dimuat':'Input tidak valid'):result?.cancelled?'Proses dibatalkan':out?'Siap':''}</span></div>
+        <div className="editor-actions workspace-flow" role="group" aria-label="Alur hasil">
+          {onOpenWith&&destinations.length>0&&<details className="result-destinations">
+            <summary className="btn">Buka hasil dengan…</summary>
+            <div role="group" aria-label="Tujuan hasil">
+              {destinations.map(candidate=><button className="btn" key={candidate.id} disabled={!ready||Boolean(warning)} onClick={()=>{
+                if(ready&&!warning)transfer(candidate.id,exportText)
+              }}>{candidate.name}</button>)}
+              {warning&&<p>Perbaiki kunci duplikat sebelum meneruskan hasil.</p>}
+            </div>
+          </details>}
+          <button ref={compareButton} className="btn" onClick={openComparison} disabled={!ready}>Bandingkan</button>
+        </div>
         {busy?<p className={body+' text-muted'}>Menyiapkan hasil. Input tetap bisa diedit.</p>:issue?<div id="input-error" role="alert" className="workspace-error input-error"><p>{issue.message}</p>{loadFailed&&<p>Salin atau simpan input, lalu <a href={location.href} target="_blank" rel="noopener">buka ulang di tab baru</a>. Tab ini tetap terbuka.</p>}{issue.line!==undefined&&<p>Baris {issue.line}, kolom {issue.column}</p>}{issue.offset!==undefined&&<button className="btn" onClick={locate}>Temukan error di input</button>}</div>:result?.cancelled?<p role="status" className={body+' text-muted'}>Proses dibatalkan. Input tetap tersedia; ubah input untuk mencoba lagi.</p>:!out?<p className={body+' text-muted'}>Hasil muncul di sini.</p>:<>{warning&&<p role="status" className="file-hint">{warning}</p>}{tool.id==='html'&&<label className="file-hint"><input type="checkbox" checked={htmlScripts} onChange={event=>setHtmlScripts(event.target.checked)}/>Jalankan JavaScript. Aktifkan hanya untuk HTML yang dipercaya: skrip dapat menavigasi pratinjau ke situs lain.</label>}{tool.view?(htmlScripts&&tool.id==='html'?<iframe key="scripts" onLoad={event=>runPreview(event.currentTarget)} width="640" height="480" title="Pratinjau" referrerPolicy="no-referrer" src="/preview/" className="workspace-preview min-h-0 w-full flex-1"/>:<iframe key="static" width="640" height="480" title="Pratinjau" sandbox="" referrerPolicy="no-referrer" srcDoc={htmlPreviewDocument(staticPreviewMarkup(out))} className="workspace-preview min-h-0 w-full flex-1"/>):<pre aria-label="Hasil teks" className={body+' whitespace-pre-wrap break-words'}>{out}</pre>}</>}
       </div>
     </div>
+    <dialog ref={compareDialog} className="tool-dialog replace-dialog workspace-comparison" aria-labelledby="comparison-title" onClose={()=>{
+      if(compareDialog.current?.open)return
+      compareRun.current?.abort();compareRun.current=null;setComparison(null)
+      if(compareButton.current?.disabled)textarea.current?.focus({preventScroll:true})
+      else compareButton.current?.focus({preventScroll:true})
+    }}>
+      <div className="dialog-heading"><h2 id="comparison-title">Perbandingan teks</h2><button className="btn" onClick={()=>compareDialog.current?.close()}>Tutup perbandingan</button></div>
+      <p>Bandingkan input dengan teks yang disalin atau diunduh, bukan kesetaraan maknanya. Baris hilang ditandai dengan − dan baris baru dengan +.</p>
+      {comparison?.source!==result?<p role="status">Membandingkan teks…</p>:comparison?.error?<p role="alert">{comparison.error}</p>:comparison?.text?<pre tabIndex={0} aria-label="Perbedaan teks">{comparison.text}</pre>:<p role="status">Input dan hasil sama persis sebagai teks.</p>}
+    </dialog>
     <dialog ref={findDialog} className="tool-dialog replace-dialog editor-find" aria-labelledby="editor-find-title" onClose={()=>selectInput(findSelection.current)}>
       <div className="dialog-heading"><h2 id="editor-find-title">Cari dan ganti</h2><button className="btn" onClick={()=>findDialog.current?.close()}>Tutup pencarian</button></div>
       <form onSubmit={event=>{event.preventDefault();findNext()}}>
