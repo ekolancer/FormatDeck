@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import {gzipSync} from 'node:zlib'
 import {readFile} from 'node:fs/promises'
 import {chromium} from 'playwright'
 import {preview} from 'vite'
@@ -117,11 +118,30 @@ try{
   await page.goto(origin+'/#regex')
   await page.getByLabel('Hasil teks').getByText(/budi@contoh/).waitFor()
   await page.goto(origin+'/#json')
+  await page.getByLabel('Hasil teks').waitFor()
+  const workerScripts=new Set()
+  const collectScript=request=>{
+    if(request.url().startsWith(origin+'/assets/')&&request.url().endsWith('.js'))workerScripts.add(request.url())
+  }
+  if(!target)page.on('request',collectScript)
   const worker=page.waitForEvent('worker')
   await input.fill(JSON.stringify({large:'a'.repeat(70000)}))
-  assert.match((await worker).url(),/processing\.worker/)
+  const workerURL=(await worker).url()
+  assert.match(workerURL,/processing\.worker/)
   await page.locator('.workspace-status').getByText('Siap',{exact:true}).waitFor()
   assert.match(await page.getByLabel('Hasil teks').textContent(),/"large": "a{70000}"/)
+  if(!target){
+    page.off('request',collectScript)
+    assert.ok(workerScripts.has(workerURL),'Missing worker entry in request trace')
+    // Worker responses can be unavailable after termination. Read the emitted scripts.
+    let bytes=0
+    for(const url of workerScripts){
+      const file=new URL('../dist'+new URL(url).pathname,import.meta.url)
+      bytes+=gzipSync(await readFile(file)).length
+    }
+    assert.ok(bytes<100_000,`Large JSON worker loaded ${bytes} gzip bytes`)
+    console.log(`PASS: large JSON worker and imports load ${bytes} gzip bytes.`)
+  }
   await page.reload()
   assert.doesNotMatch(await input.inputValue(),/a{100}/)
   assert.deepEqual(errors,[])

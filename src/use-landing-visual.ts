@@ -1,11 +1,13 @@
+import {useMotionPaused} from './Motion'
 import {useEffect,useRef} from 'react'
 import type {LandingVisual} from './landing-visuals'
 
 export function useLandingVisual(){
+  const paused=useMotionPaused()
   const host=useRef<HTMLDivElement>(null)
   useEffect(()=>{
     const element=host.current
-    if(!element||!window.IntersectionObserver||!window.ResizeObserver||!window.WebGL2RenderingContext)return
+    if(paused||!element||!window.IntersectionObserver||!window.ResizeObserver||!window.WebGL2RenderingContext)return
     const motion=matchMedia('(min-width: 640px) and (prefers-reduced-motion: no-preference)')
     let visible=false,disposed=false,pending=false,failed=false
     let visual:LandingVisual|undefined
@@ -43,6 +45,6 @@ export function useLandingVisual(){
       document.removeEventListener('visibilitychange',sync)
       visual?.dispose()
     }
-  },[])
+  },[paused])
   return host
 }

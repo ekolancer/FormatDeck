@@ -108,3 +108,17 @@ Evaluasi cache aset aplikasi saja, pembaruan versi dan pemulihan cache. Jangan c
 - [ ] Catat perbandingan sebelum/sesudah untuk perubahan kinerja. Jangan memakai input pengguna sebagai fixture atau log.
 - [ ] Perbarui [README.md](./README.md) untuk perilaku, batas atau perintah baru. Verifikasi deployment pratinjau sebelum promosi.
 - [ ] Jika ada perubahan data diam-diam, input hilang, atau konten terkirim keluar tanpa persetujuan, hentikan rilis dan kembalikan versi stabil terakhir.
+
+## Sprint 2 — hasil verifikasi lokal
+
+Animasi latar kembali di ketiga halaman. Kontrol jeda dibagikan antarhalaman dan preferensi pengurangan gerakan tetap dihormati. Build memeriksa variabel dan parameter TypeScript yang tidak digunakan.
+
+Pada Chromium 156 dengan input JSON sintetis 70.000 karakter, skrip worker dan impor yang diminta turun dari 1.236.464 ke 14.100 byte gzip setelah pemisahan modul ES. Total aset di disk naik dari sekitar 8,6 ke 9,0 MiB. Anggaran regresi worker JSON adalah 100.000 byte gzip.
+
+| Lighthouse 13.9.1 mobile lokal | Performa | Aksesibilitas | LCP | TBT | CLS |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Beranda | 98 | 100 | 2,3 dtk | 90 ms | 0 |
+| Tools | 99 | 100 | 2,1 dtk | 40 ms | 0 |
+| Editor JSON | 97 | 100 | 2,1 dtk | 180 ms | 0 |
+
+Tools mendapat 90 saat CPU dipakai bersama dan 99 saat diuji ulang sendiri. Angka ini merupakan simulasi lokal. INP pengguna nyata, perangkat fisik, dan pemeriksaan manual pembaca layar masih perlu diverifikasi.

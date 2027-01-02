@@ -1,8 +1,10 @@
-import {Component,useEffect,useRef,useState,type CSSProperties,type ReactNode} from 'react'
+import {Component,useEffect,useRef,useState,type ReactNode} from 'react'
 import {createRoot} from 'react-dom/client'
 import {tools,type Tool} from './tools'
 import type {EditorControls,EditorAction} from './Workspace'
 import {useToolNavigation} from './use-tool-navigation'
+import {Field} from './Field'
+import {MotionProvider,MotionControl} from './Motion'
 import './style.css'
 
 const loadWorkspace=()=>import('./Workspace').then(module=>module.Workspace)
@@ -16,21 +18,6 @@ const load=():string[]=>{
   }catch{}
   return []
 }
-const glyphs=['run','wait','done','run','wait','run','done','wait','run','done'] as const
-const dots=[[0,0],[0,1],[0,2],[1,2],[2,2],[2,1],[2,0],[1,0],[1,1]] as const
-function Field(){
-  const [positions,setPositions]=useState<{x:number;y:number}[]>([])
-  const [phases]=useState(()=>glyphs.map(()=>`${-Math.random()*2.4}s`))
-  useEffect(()=>{
-    const pause=()=>document.documentElement.toggleAttribute('data-page-hidden',document.hidden)
-    pause()
-    document.addEventListener('visibilitychange',pause)
-    return()=>document.removeEventListener('visibilitychange',pause)
-  },[])
-  useEffect(()=>{const place=()=>{const width=innerWidth;setPositions(glyphs.map((_,i)=>{const segment=Math.floor(i/2);const x=width*(i%2===0 ? .06+(segment%2)*.08 : .82-(segment%2)*.08);return{x:Math.round(x/24)*24,y:Math.round((innerHeight*(segment+1)/(Math.ceil(glyphs.length/2)+1))/24)*24}}))};place();addEventListener('resize',place);return()=>removeEventListener('resize',place)},[])
-  return <div className="field" aria-hidden="true"><div className="field-glow"/><div className="field-grid"/>{glyphs.map((kind,i)=><div key={i} className={`pixel-glyph ${kind}`} style={{left:positions[i]?.x??0,top:positions[i]?.y??0,'--phase':phases[i]} as CSSProperties}>{dots.map(([row,col])=><b key={`${row}-${col}`} style={{left:col*24,top:row*24} as CSSProperties}/>)}</div>)}</div>
-}
-
 function RouteError(){
   return <div className="p-8"><p role="alert">Halaman gagal dimuat. Build aplikasi mungkin sudah berubah.</p><a className="btn" href={location.href} target="_blank" rel="noopener">Buka ulang di tab baru</a></div>
 }
@@ -88,12 +75,13 @@ function App(){
   const link=(t:Tool,inPalette=false)=><a key={t.id} href={'#'+t.id} aria-current={t===tool?'page':undefined} className="tool-nav-link block rounded-md px-2 py-1 text-sm hover:bg-hover" onClick={inPalette&&t===tool?event=>{if(!event.altKey&&!event.ctrlKey&&!event.metaKey&&!event.shiftKey)dlg.current?.close()}:undefined}>{t.name}</a>
   const group=(title:string,list:Tool[])=>list.length>0&&<section key={title}><h2 className="mb-1 mt-4 px-2 text-sm font-bold">{title}</h2>{list.map(t=>link(t))}</section>
   return <div className={tool?'workspace-page':'landing-page'} onClick={followLink}>
-    {tool&&<Field/>}
+    <Field/>
     <header className={tool?'workspace-header absolute inset-x-0 top-0 z-20 flex h-14 items-center justify-between border-b border-line px-4':'landing-header'}>
       <a href="#" className={tool?'workspace-brand inline-flex min-h-11 items-center font-bold tracking-tight':'landing-brand'}><span>Format</span><span className="brand-deck">Deck</span></a>
       <nav aria-label="Navigasi utama" className={tool?'':'landing-nav'}>
         {!tool&&<a href="#" className="home-nav" aria-current={!hash?'page':undefined}>Beranda</a>}
         <a href="#tools" className="catalog-nav" aria-current={hash==='#tools'?'page':undefined}>Tools</a>
+        {(tool||hash==='#tools')&&<MotionControl/>}
         <button className={tool?'btn text-sm text-muted':'landing-search'} onClick={openPalette}>Cari tool <kbd className="kbd">Ctrl K</kbd></button>
       </nav>
     </header>
@@ -123,4 +111,4 @@ function App(){
     </dialog>
   </div>
 }
-createRoot(document.getElementById('root')!).render(<App/>)
+createRoot(document.getElementById('root')!).render(<MotionProvider><App/></MotionProvider>)

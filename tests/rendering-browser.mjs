@@ -45,7 +45,12 @@ export async function checkRendering(browser,origin){
       }))
       assert.deepEqual(visualRequests,[])
       assert.ok(await page.locator('.processor>svg').isVisible())
-      if(options?.reducedMotion)assert.equal(await page.locator('.lift').evaluate(el=>getComputedStyle(el).animationName),'none')
+      const pixel=page.locator('.pixel-glyph.run:visible b').first()
+      assert.ok(await pixel.isVisible())
+      if(options?.reducedMotion){
+        assert.equal(await page.locator('.lift').evaluate(el=>getComputedStyle(el).animationName),'none')
+        assert.equal(await pixel.evaluate(el=>getComputedStyle(el).animationName),'none')
+      }else assert.equal(await pixel.evaluate(el=>getComputedStyle(el).animationName),'pixels-run')
       assert.equal(await page.locator('.workspace-depth canvas').count(),0)
     }finally{await context.close()}
   }
@@ -61,7 +66,10 @@ export async function checkRendering(browser,origin){
     const chip=page.locator('.processor')
     await chip.getByRole('button',{name:'Jeda animasi'}).click()
     assert.equal(await chip.locator('.lift').evaluate(el=>getComputedStyle(el).animationPlayState),'paused')
+    const background=page.locator('.pixel-glyph.wait b').first()
+    assert.equal(await background.evaluate(el=>getComputedStyle(el).animationPlayState),'paused')
     await chip.getByRole('button',{name:'Putar animasi'}).click()
+    assert.equal(await background.evaluate(el=>getComputedStyle(el).animationPlayState),'running')
     await page.getByRole('button',{name:'SQL',exact:true}).click()
     await page.getByRole('img',{name:/Prosesor SQL/}).waitFor()
     const flow=page.locator('.workspace-depth')

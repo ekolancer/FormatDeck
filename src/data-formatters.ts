@@ -33,8 +33,7 @@ export async function formatJsonText(input:string,indent:JsonIndent='2',minify=f
   onWarning?.(lines.length?`Kunci duplikat pada baris ${lines.join(', ')}. Semua pasangan tetap dipertahankan.`:undefined)
   if(minify){
     const scanner=createScanner(input,true),tokens:string[]=[]
-    let kind:typeof SyntaxKind[keyof typeof SyntaxKind]
-    while((kind=scanner.scan())!==SyntaxKind.EOF)tokens.push(input.slice(scanner.getTokenOffset(),scanner.getTokenOffset()+scanner.getTokenLength()))
+    while(scanner.scan()!==SyntaxKind.EOF)tokens.push(input.slice(scanner.getTokenOffset(),scanner.getTokenOffset()+scanner.getTokenLength()))
     return tokens.join('')
   }
   return applyEdits(input,format(input,undefined,{insertSpaces:indent!=='tab',tabSize:indent==='4'?4:2,eol:'\n'}))

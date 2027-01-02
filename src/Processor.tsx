@@ -1,3 +1,4 @@
+import {MotionControl,useMotionPaused} from './Motion'
 import {useEffect,useRef,useState} from 'react'
 
 const marks={json:'{ }',yaml:'- :',sql:'SQL',csv:'a,b'}
@@ -17,7 +18,7 @@ function Plate({y,top=false}:{y:number;top?:boolean}){
 }
 
 export function Processor({mode}:{mode:keyof typeof marks}){
-  const [paused,setPaused]=useState(false)
+  const paused=useMotionPaused()
   const host=useRef<HTMLDivElement>(null)
   const [visible,setVisible]=useState(true)
   useEffect(()=>{
@@ -61,8 +62,6 @@ export function Processor({mode}:{mode:keyof typeof marks}){
         <text transform="matrix(1 .53 -1 .53 320 145)" fill="white" textAnchor="middle" dominantBaseline="central" fontFamily="var(--font-mono)" fontWeight="700" fontSize="61">{marks[mode]}</text>
       </g></g>
     </svg>
-    <button className="motion-control" aria-label={paused?'Putar animasi':'Jeda animasi'} onClick={()=>setPaused(!paused)}>
-      <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d={paused?'M4 2L14 8L4 14Z':'M4 2H7V14H4ZM9 2H12V14H9Z'}/></svg>
-    </button>
+    <MotionControl/>
   </div>
 }
