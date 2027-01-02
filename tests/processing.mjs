@@ -21,6 +21,8 @@ try{
   assert.equal(shouldUseWorker('json','x'.repeat(65536)),true)
   assert.equal(shouldUseWorker('case','x'.repeat(65536)),false)
   assert.equal(shouldUseWorker('diff','a\n=====\nb'),false)
+  assert.equal(shouldUseWorker('clean','a'.repeat(65535)),false)
+  assert.equal(shouldUseWorker('clean','a'.repeat(65536)),true)
   const costlyDiff=Array.from({length:250},(_,i)=>'a'+i).join('\n')+'\n=====\n'+Array.from({length:250},(_,i)=>'b'+i).join('\n')
   assert.equal(shouldUseWorker('diff',costlyDiff),true)
   const {tools}=await server.ssrLoadModule('/src/tools.ts')
@@ -145,6 +147,13 @@ try{
   assert.equal(encoded.slice(encoded.indexOf('\n\nDecode:')+10),'(bukan Base64 teks)')
   const roundTrip=await tool('b64').run(encoded.slice(8,encoded.indexOf('\n\nDecode:')))
   assert.equal(roundTrip.slice(roundTrip.indexOf('\n\nDecode:')+10),base64)
+  for(const size of [0x6000-1,0x6000,0x6000+1]){
+    // Three bytes of BOM and four bytes of emoji, including a split across blocks.
+    const original='\uFEFF'+'a'.repeat(size-7)+'😀'
+    const payload=Buffer.from(original).toString('base64')
+    assert.equal((await run('b64',original)).split('\n')[1],payload)
+    assert.ok((await run('b64',payload)).endsWith('\n\nDecode:\n'+original))
+  }
   const maxBase64='a'.repeat(MAX_FILE_BYTES),largeEncoded=await tool('b64').run(maxBase64)
   const largePayload=largeEncoded.slice(8,largeEncoded.indexOf('\n\nDecode:'))
   assert.equal(largePayload.length,Math.ceil(MAX_FILE_BYTES/3)*4)

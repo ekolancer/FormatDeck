@@ -1,8 +1,8 @@
 # FormatDeck — Rencana implementasi
 
-**Status:** usulan, belum diimplementasikan. **Tujuan rilis pertama:** hasil format tidak mengubah data diam-diam, editor tetap responsif, dan input tetap lokal.
+**Status:** stabilisasi sebelum rilis. Verifikasi header di Cloudflare dan pengujian lintas browser masih terbuka. **Tujuan rilis pertama:** hasil format tidak mengubah data diam-diam, editor tetap responsif, dan input tetap lokal.
 
-Pertahankan arsitektur statis, 26 tool, navigasi hash, impor UTF-8 hingga 5 MiB, serta pengaturan sementara sesuai [PRODUCT.md](./PRODUCT.md). Tidak perlu API, akun, database, atau pengiriman telemetri. Angka performa di bawah adalah target awal, bukan hasil produksi.
+Pertahankan arsitektur statis, 33 tool, navigasi hash, impor UTF-8 hingga 5 MiB, serta pengaturan sementara sesuai [PRODUCT.md](./PRODUCT.md). Tidak perlu API, akun, database, atau pengiriman telemetri. Angka performa di bawah adalah target awal, bukan hasil produksi.
 
 ## Urutan pengerjaan
 
@@ -21,10 +21,10 @@ Tahap 2–4 bisa berjalan paralel setelah tes dasar tersedia. Sebelum rilis, uji
 
 ## 1. Pengujian dan integritas data
 
-**PR 1 — pulihkan baseline.** [Tes landing](./tests/landing.mjs) mengharapkan `JSON valid` saat render statis, sedangkan [Hero](./src/Hero.tsx) menghitung hasil setelah komponen aktif di browser.
+**Baseline demo.** [Tes landing](./tests/landing.mjs) memeriksa keadaan awal tanpa hasil. [Tes katalog](./tests/catalog-browser.mjs) memeriksa hasil setelah demo aktif di browser.
 
-- [ ] Tetapkan apa yang harus terlihat sebelum dan sesudah demo aktif. Uji markup awal secara statis; uji contoh valid, input tidak valid, lalu pemulihan di browser. Jangan sekadar menghapus assertion gagal.
-- [ ] Satukan tiga skrip tes dalam perintah `npm test`. Tambahkan CI untuk `npm ci`, tes, build, dan pemeriksaan browser pada hasil build. Gunakan data sintetis saja.
+- [x] Tetapkan apa yang harus terlihat sebelum dan sesudah demo aktif. Uji markup awal secara statis; uji contoh valid, input tidak valid, lalu pemulihan di browser. Jangan sekadar menghapus assertion gagal.
+- [x] Satukan tiga skrip tes dalam perintah `npm test`. Tambahkan CI untuk `npm ci`, tes, build, dan pemeriksaan browser pada hasil build. Gunakan data sintetis saja.
 - [ ] Catat ukuran JS awal `/` dan `/#json` secara terpisah, durasi pengolahan, tugas main thread lebih dari 50 ms, dan penggunaan memori untuk input kecil, 256 KiB, 1 MiB, dan 5 MiB. Catat browser dan perangkat agar hasil bisa dibandingkan.
 
 **PR 2–4 — satu kelompok format per PR.** Tambahkan kasus gagal di [tes processing](./tests/processing.mjs) sebelum mengubah [processing.ts](./src/processing.ts) atau [tools.ts](./src/tools.ts). Pastikan demo dan editor memakai aturan yang sama jika keduanya menyediakan format tersebut.
@@ -39,12 +39,14 @@ Tahap 2–4 bisa berjalan paralel setelah tes dasar tersedia. Sebelum rilis, uji
 
 ## 2. Responsivitas dan penggunaan memori
 
+**Pengukuran lokal.** Pada Chromium 156 di Linux cloud dengan viewport 390 × 844, satu percobaan Playwright `fill` untuk 2.100 baris angka memerlukan 19,69 detik di textarea polos dan 17,79 detik di Text Cleaner. Tempel lewat clipboard di Text Cleaner memerlukan 0,53 detik sampai nilai input cocok. Ini mengukur cara memasukkan data. Waktu pemrosesan hasil dan performa perangkat fisik perlu diukur terpisah. Tes regresi memeriksa seluruh hasil pengurutan serta batas Text Diff dengan timeout standar 10 detik.
+
 - [x] Ganti matriks number bersarang Text Diff dengan satu `Uint32Array`; pertahankan batas kerja 4 juta sel. Tambah regressions untuk input kosong, format keliru, duplikasi, dan batas.
-- [x] Pindahkan Text Diff ke worker mulai 40.000 sel atau input 64 KiB; JSON, YAML, SQL, CSV dan Base64 ke worker mulai 64 KiB. Input yang lebih kecil tetap jalankan jalur langsung.
+- [x] Pindahkan Text Diff ke worker mulai 40.000 sel atau input 64 KiB; Text Cleaner, JSON, YAML, SQL, CSV dan Base64 ke worker mulai 65.536 unit kode UTF-16. Input yang lebih kecil tetap jalankan jalur langsung.
 - [x] Batalkan worker saat input/pengaturan/tool berubah atau saat pengguna memilih **Batalkan proses**. Abaikan hasil basi; pertahankan input. Worker punya timeout 30 detik dan tidak mengulang pekerjaan berat di main thread.
 - [x] Gunakan `Set` untuk deteksi kunci berulang `.env`.
 - [ ] Profilkan beban, latensi input dan memori pada Chrome/Firefox/Safari desktop serta mobile dengan input representatif 64 KiB, 256 KiB, 1 MiB dan 5 MiB. Bandingkan satu baris panjang dengan banyak baris. Kalibrasi ambang dari data nyata sebelum menurunkannya. Pastikan worker tidak mengunci jalur UI.
-- [ ] Tambahkan uji browser untuk worker nyata, hasil akhir, pembatalan, pergantian input, dan pemulihan setelah timeout/kegagalan worker. Unit test saat ini memverifikasi siklus client dengan worker tiruan; browser integration test belum ditambahkan.
+- [ ] Lengkapi uji browser untuk pembatalan, pergantian input, dan pemulihan setelah timeout atau kegagalan worker. Tes browser sudah memeriksa worker nyata dan hasil akhir JSON serta Text Cleaner.
 - [ ] Kurangi alokasi nomor baris dan ukur batas pratinjau terpisah dari hasil penuh.
 
 **Lulus jika:** tes unit, build worker, dan cek browser menyatakan hasil tetap benar; mengetik atau berpindah tool tidak menampilkan hasil basi; cancel/timeout menjaga input; pekerjaan berikutnya sukses. Verifikasi target tugas utama di bawah 50 ms lewat profiler browser pada perangkat yang dicatat. Ambang ukuran worker saat ini heuristik; belum dianggap target performa terukur.

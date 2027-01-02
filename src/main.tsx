@@ -47,6 +47,7 @@ function App(){
   const [Workspace,setWorkspace]=useState<Awaited<ReturnType<typeof loadWorkspace>>|null>(null)
   const [Landing,setLanding]=useState<Awaited<ReturnType<typeof loadLanding>>|null>(null)
   const [failedRoute,setFailedRoute]=useState('')
+  useEffect(()=>{document.title=tool?tool.name+' · FormatDeck':hash==='#tools'?'Tools · FormatDeck':'FormatDeck'},[hash,tool])
   const route=tool?'workspace':'landing'
   useEffect(()=>{
     let active=true
@@ -87,11 +88,12 @@ function App(){
   const link=(t:Tool,inPalette=false)=><a key={t.id} href={'#'+t.id} aria-current={t===tool?'page':undefined} className="tool-nav-link block rounded-md px-2 py-1 text-sm hover:bg-hover" onClick={inPalette&&t===tool?event=>{if(!event.altKey&&!event.ctrlKey&&!event.metaKey&&!event.shiftKey)dlg.current?.close()}:undefined}>{t.name}</a>
   const group=(title:string,list:Tool[])=>list.length>0&&<section key={title}><h2 className="mb-1 mt-4 px-2 text-sm font-bold">{title}</h2>{list.map(t=>link(t))}</section>
   return <div className={tool?'workspace-page':'landing-page'} onClick={followLink}>
-    <Field/>
+    {tool&&<Field/>}
     <header className={tool?'workspace-header absolute inset-x-0 top-0 z-20 flex h-14 items-center justify-between border-b border-line px-4':'landing-header'}>
-      <a href="#" className={tool?'workspace-brand inline-flex min-h-11 items-center font-bold tracking-tight':'landing-brand'}><span>Format</span><span className="brand-deck">Deck</span><span className={tool?'hidden':'brand-suffix'}> / tools</span></a>
+      <a href="#" className={tool?'workspace-brand inline-flex min-h-11 items-center font-bold tracking-tight':'landing-brand'}><span>Format</span><span className="brand-deck">Deck</span></a>
       <nav aria-label="Navigasi utama" className={tool?'':'landing-nav'}>
-        {!tool&&<button className="catalog-nav" onClick={()=>document.getElementById('katalog')?.scrollIntoView()}>Katalog tool</button>}
+        {!tool&&<a href="#" className="home-nav" aria-current={!hash?'page':undefined}>Beranda</a>}
+        <a href="#tools" className="catalog-nav" aria-current={hash==='#tools'?'page':undefined}>Tools</a>
         <button className={tool?'btn text-sm text-muted':'landing-search'} onClick={openPalette}>Cari tool <kbd className="kbd">Ctrl K</kbd></button>
       </nav>
     </header>
@@ -99,7 +101,7 @@ function App(){
       <label className="workspace-menu-label px-4 py-3" htmlFor="workspace-tool">Pilih tool<select id="workspace-tool" className="workspace-menu" value={tool.id} onChange={event=>{navigate('#'+event.currentTarget.value)}}>{cats.map(category=><optgroup key={category} label={category}>{tools.filter(item=>item.cat===category).map(item=><option key={item.id} value={item.id}>{item.name}</option>)}</optgroup>)}</select></label>
       <nav aria-label="Daftar tool" className="workspace-nav hidden w-60 shrink-0 overflow-auto border-r border-line bg-panel px-3 pb-6 md:block">{group('Favorit',tools.filter(t=>fav.includes(t.id)))}{cats.map(c=>group(c,tools.filter(t=>t.cat===c)))}</nav>
       {Workspace?<Boundary key={tool.id}><Workspace tool={tool} fav={fav.includes(tool.id)} toggle={()=>toggle(tool.id)} onDirtyChange={trackEdits} controls={editorControls} initialInput={transfer?.id===tool.id?transfer.text:undefined} onOpenWith={openWith}/></Boundary>:loading}
-    </div>:Landing?<Boundary><Landing/></Boundary>:loading}
+    </div>:Landing?<Boundary><Landing catalog={hash==='#tools'}/></Boundary>:loading}
     <dialog id="tool-palette" ref={dlg} aria-label="Palet perintah" onClose={()=>{
       setActions([]);setQ('')
       if(document.querySelector('dialog[open]'))return

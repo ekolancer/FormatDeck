@@ -44,7 +44,9 @@ export async function checkRendering(browser,origin){
         observer.observe(element)
       }))
       assert.deepEqual(visualRequests,[])
-      assert.equal(await page.locator('.agent-flow canvas,.workspace-depth canvas').count(),0)
+      assert.ok(await page.locator('.processor>svg').isVisible())
+      if(options?.reducedMotion)assert.equal(await page.locator('.lift').evaluate(el=>getComputedStyle(el).animationName),'none')
+      assert.equal(await page.locator('.workspace-depth canvas').count(),0)
     }finally{await context.close()}
   }
 
@@ -56,7 +58,13 @@ export async function checkRendering(browser,origin){
     const failed=page.waitForEvent('requestfailed',{predicate:request=>visualChunk.test(request.url())})
     await page.goto(origin)
     await page.getByLabel('Hasil JSON').waitFor()
-    const flow=page.locator('.agent-flow')
+    const chip=page.locator('.processor')
+    await chip.getByRole('button',{name:'Jeda animasi'}).click()
+    assert.equal(await chip.locator('.lift').evaluate(el=>getComputedStyle(el).animationPlayState),'paused')
+    await chip.getByRole('button',{name:'Putar animasi'}).click()
+    await page.getByRole('button',{name:'SQL',exact:true}).click()
+    await page.getByRole('img',{name:/Prosesor SQL/}).waitFor()
+    const flow=page.locator('.workspace-depth')
     await flow.scrollIntoViewIfNeeded()
     await failed
     assert.ok(blocked>0)
@@ -66,9 +74,10 @@ export async function checkRendering(browser,origin){
 
     await page.unroute(visualChunk)
     await page.goto(origin+'/?visual=available')
-    const canvas=page.locator('.agent-flow canvas')
+    await flow.scrollIntoViewIfNeeded()
+    const canvas=flow.locator('canvas')
     await canvas.waitFor()
-    await page.getByRole('button',{name:'Kembali ke atas'}).scrollIntoViewIfNeeded()
+    await page.evaluate(()=>scrollTo(0,0))
     await canvas.waitFor({state:'hidden'})
     assert.equal(await canvas.count(),1)
     await flow.scrollIntoViewIfNeeded()

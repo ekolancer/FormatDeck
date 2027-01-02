@@ -5,6 +5,7 @@ import {preview} from 'vite'
 import {checkRendering} from './rendering-browser.mjs'
 import {checkEditor} from './editor-browser.mjs'
 import {checkWorkflow} from './workflow-browser.mjs'
+import {checkCatalog} from './catalog-browser.mjs'
 import {checkAnalysis} from './analysis-browser.mjs'
 
 const target=process.env.FORMATDECK_BASE_URL?new URL(process.env.FORMATDECK_BASE_URL):null
@@ -68,6 +69,11 @@ try{
     assert.equal(headers['referrer-policy'],'no-referrer',path)
     assert.match(csp,new RegExp(`frame-ancestors '${ancestors}'`),path)
     assert.equal(csp.match(/(?:^|;\s*)script-src\s+([^;]+)/)?.[1],path==='/'?"'self'":"'unsafe-inline'",path)
+    const directives=csp.split(';').map(rule=>rule.trim())
+    for(const rule of ["base-uri 'none'","form-action 'none'",...(path==='/'?
+      ["default-src 'self'","object-src 'none'","frame-src 'self'"]:["default-src 'none'"])]){
+      assert.ok(directives.includes(rule),path+' missing '+rule)
+    }
     assert.equal(headers['x-frame-options'],path==='/'?'DENY':'SAMEORIGIN',path)
   }
   await page.evaluate(()=>localStorage.setItem('fav','{"invalid":true}'))
@@ -121,7 +127,7 @@ try{
   assert.deepEqual(errors,[])
   assert.deepEqual(unexpected,[])
   console.log(`PASS (${target?.origin??'local build'}): CSP, local assets, preview isolation and opt-in, copy/download, parsers, and workers.`)
-  if(!target){await checkRendering(browser,origin);await checkEditor(browser,origin);await checkWorkflow(browser,origin);await checkAnalysis(browser,origin)}
+  if(!target){await checkRendering(browser,origin);await checkEditor(browser,origin);await checkWorkflow(browser,origin);await checkAnalysis(browser,origin);await checkCatalog(browser,origin)}
 }finally{
   await browser?.close()
   if(host)await new Promise((resolve,reject)=>host.httpServer.close(error=>error?reject(error):resolve()))

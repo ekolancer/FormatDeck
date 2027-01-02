@@ -68,7 +68,7 @@ Concise, confident, implementation-focused.
 - Teams should prefer system consistency over local visual exceptions.
 
 ## FormatDeck implementation notes
-- Scope approved by the user: landing and formatter editor; retain FormatDeck content, sections, and tool behavior.
+- Scope approved by the user: landing, dedicated Tools catalog and formatter editor; retain FormatDeck content, sections, and tool behavior.
 - CSS must map these foundations to shared semantic tokens in `src/style.css`. Inter is primary; monospace remains for code and keyboard shortcuts.
 - `--color-accent` uses `#2e6be6` for filled actions. `--color-link` uses `#9dbbff` for small text and focus because the filled-action blue does not meet text contrast on every dark panel.
 - `#6c6c76` must not be used for small readable text on raised panels; use secondary `#9d9da7`. `#ffffff` is reserved for document preview and text on primary actions, not dark shell backgrounds.
@@ -78,4 +78,9 @@ Concise, confident, implementation-focused.
 - Empty, processing, invalid-input, disabled-copy, and copy-feedback states must remain legible. Mobile editors must retain tool access through the native select.
 - Editor settings must use visible labels and native selects/checks; file import must expose loading and rejection feedback, preserve input on failure, and confirm overwriting edited input. The replacement dialog must autofocus Batal and support Escape. File inputs accept one UTF-8 file up to 5 MiB.
 - WhatsApp formatting actions must preserve textarea selection and return focus. Parser diagnostics must show sourced locations with a focus-and-select action; copy/download must be disabled while results are stale or processing.
-- The full-page field uses a fixed dot grid with a side mask, a separate top glow, and small pixel glyphs. The grid stays dim on mobile; glyphs use opacity-only state animation with randomized run phases and disabled animation under `prefers-reduced-motion`. Theme variables provide light-surface equivalents. The field is an identity motif and remains behind all content.
+- The full-page field uses a fixed dot grid with a side mask, a separate top glow, and small pixel glyphs. The grid stays dim on mobile; glyphs use opacity-only state animation with randomized run phases and disabled animation under `prefers-reduced-motion`. Theme variables provide light-surface equivalents. Keep the field in the editor. The home page and catalog use a quiet, neutral backdrop.
+
+## FormatDeck home and Tools
+- On the home page, the stacked SVG processor represents the selected demo format. Keep it legible on touch devices and without WebGL. Pause the illustration offscreen, expose a pause control and respect reduced motion.
+- Keep the full catalog at `/#tools`. Its heading, search field, category filters and optional examples precede the tool grid. Use one column on phones, two on tablets and three on wide displays.
+- Preserve the editor hash routes and the confirmation before leaving unsaved work. Use text alongside symbols so users can identify tools without relying on color.

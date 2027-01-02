@@ -2,34 +2,6 @@ import * as THREE from 'three'
 
 export type LandingVisual={setActive:(active:boolean)=>void;dispose:()=>void}
 
-function flow(){
-  const scene=new THREE.Scene(),camera=new THREE.OrthographicCamera(-6,6,2.4,-2.4,.1,20)
-  camera.position.z=10
-  const lineMaterial=new THREE.LineBasicMaterial({color:'#5688ff',transparent:true,opacity:.34})
-  const points=[-5,-2.5,0,2.5,5].map(x=>new THREE.Vector3(x,0,0))
-  const curves=points.slice(0,-1).map((point,index)=>new THREE.CatmullRomCurve3([point,new THREE.Vector3(point.x+.5,0,0),points[index+1]]))
-  curves.forEach(curve=>scene.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(curve.getPoints(24)),lineMaterial)))
-  const stationGeometry=new THREE.BoxGeometry(.32,.32,.12)
-  const stations=points.slice(1,4).map(point=>{
-    const mesh=new THREE.Mesh(stationGeometry,new THREE.MeshBasicMaterial({color:'#7785a0'}))
-    mesh.position.copy(point);scene.add(mesh);return mesh
-  })
-  const packetGeometry=new THREE.BoxGeometry(.12,.12,.1),packetMaterial=new THREE.MeshBasicMaterial({color:'#c4d2ff'})
-  const packets=Array.from({length:6},()=>{
-    const mesh=new THREE.Mesh(packetGeometry,packetMaterial);scene.add(mesh);return mesh
-  })
-  return {scene,camera,step:(elapsed:number)=>{
-    const progress=Math.min(elapsed/2200,1)
-    stations.forEach((station,index)=>station.material.color.set(progress>(index+1)*.23?'#68d6bb':'#8c9ab6'))
-    packets.forEach((mesh,index)=>{
-      const position=Math.max(0,Math.min(1,(progress-index/6*.22)*1.25))*curves.length
-      const curve=Math.min(curves.length-1,Math.floor(position))
-      mesh.position.copy(curves[curve].getPoint(position-curve))
-    })
-    return progress<1
-  }}
-}
-
 function depth(element:HTMLDivElement,requestDraw:()=>void){
   const scene=new THREE.Scene(),camera=new THREE.PerspectiveCamera(36,1,.1,100)
   camera.position.set(0,0,11)
@@ -66,26 +38,24 @@ function depth(element:HTMLDivElement,requestDraw:()=>void){
   }}
 }
 
-export function mountLandingVisual(element:HTMLDivElement,canvas:HTMLCanvasElement,context:WebGL2RenderingContext,kind:'flow'|'depth'):LandingVisual{
+export function mountLandingVisual(element:HTMLDivElement,canvas:HTMLCanvasElement,context:WebGL2RenderingContext):LandingVisual{
   const renderer=new THREE.WebGLRenderer({canvas,context,alpha:true,antialias:true})
-  renderer.setPixelRatio(Math.min(devicePixelRatio,kind==='flow'?1.25:1.5))
-  let active=false,frame=0,elapsed=0,last=0,disposed=false,needsResize=true
+  renderer.setPixelRatio(Math.min(devicePixelRatio,1.5))
+  let active=false,frame=0,disposed=false,needsResize=true
   const requestDraw=()=>{if(active&&!disposed&&!frame)frame=requestAnimationFrame(draw)}
-  const {scene,camera,step,...visual}=kind==='flow'?flow():depth(element,requestDraw)
+  const {scene,camera,step,cleanup}=depth(element,requestDraw)
   const resize=new ResizeObserver(()=>{needsResize=true;requestDraw()})
-  function draw(now:number){
+  function draw(){
     frame=0
     if(!active||disposed)return
     if(needsResize){
       const width=element.clientWidth,height=element.clientHeight
       if(!width||!height)return
-      if(camera instanceof THREE.PerspectiveCamera){camera.aspect=width/height;camera.updateProjectionMatrix()}
+      camera.aspect=width/height;camera.updateProjectionMatrix()
       renderer.setSize(width,height,false)
       needsResize=false
     }
-    if(last)elapsed+=now-last
-    last=now
-    const more=step(elapsed)
+    const more=step()
     renderer.render(scene,camera)
     if(more)requestDraw()
   }
@@ -94,7 +64,7 @@ export function mountLandingVisual(element:HTMLDivElement,canvas:HTMLCanvasEleme
   return {
     setActive(value){
       if(active===value||disposed)return
-      active=value;last=0
+      active=value
       canvas.hidden=!value
       if(value)requestDraw()
       else{cancelAnimationFrame(frame);frame=0}
@@ -104,7 +74,7 @@ export function mountLandingVisual(element:HTMLDivElement,canvas:HTMLCanvasEleme
       disposed=true
       cancelAnimationFrame(frame)
       resize.disconnect()
-      if('cleanup' in visual)visual.cleanup?.()
+      cleanup()
       const geometries=new Set<THREE.BufferGeometry>(),materials=new Set<THREE.Material>()
       scene.traverse(object=>{
         if(object instanceof THREE.Mesh||object instanceof THREE.Line){

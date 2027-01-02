@@ -91,11 +91,26 @@ export async function checkWorkflow(browser,origin){
     assert.equal(await input.inputValue(),plain)
     assert.deepEqual(await page.evaluate(()=>[Object.keys(localStorage),Object.keys(sessionStorage)]),[[],[]])
 
-    await input.fill(Array.from({length:2100},(_,i)=>String(2100-i)).join('\n'))
+    // Chromium's insertText (fill) is slow even on a bare textarea with thousands of lines.
+    const lines=Array.from({length:2100},(_,i)=>String(2100-i)).join('\n')
+    await context.grantPermissions(['clipboard-read','clipboard-write'],{origin})
+    await page.evaluate(text=>navigator.clipboard.writeText(text),lines)
+    await input.selectText()
+    await input.press('ControlOrMeta+v')
+    await page.waitForFunction(text=>document.querySelector('#workspace-input')?.value===text,lines)
+    await page.locator('.workspace-status').getByText('Siap',{exact:true}).waitFor()
+    assert.equal(await output.textContent(),lines.split('\n').sort().join('\n'))
     await compare.click()
     await diff.getByRole('alert').getByText(/batas kerja Text Diff/).waitFor()
     await diff.getByRole('button',{name:'Tutup perbandingan'}).click()
     assert.ok(await output.isVisible())
+
+    const worker=page.waitForEvent('worker')
+    const large='z '.repeat(35000).trim()
+    await input.fill(large)
+    assert.match((await worker).url(),/processing\.worker/)
+    await page.locator('.workspace-status').getByText('Siap',{exact:true}).waitFor()
+    assert.equal(await output.textContent(),large)
 
     await page.goto(`${origin}/#json-csv`)
     const rows='[{"nama":"","id":9007199254740993,"aktif":true}]'

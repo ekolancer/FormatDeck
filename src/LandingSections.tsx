@@ -40,20 +40,36 @@ const details:Record<string,[string,string]>={
   spf:['Urai record SPF atau DMARC untuk dibaca.','DNS'],
 }
 
-function ToolIcon({category}:{category:string}){
-  const paths:Record<string,string>={
+const paths:Record<string,string>={
+    md:'M2 5h20v14H2z M5 15V9l3 4 3-4v6 M17 9v6m-2-2 2 2 2-2',
+    html:'M8 6l-6 6 6 6 M16 6l6 6-6 6 M14 3l-4 18',
+    csv:'M3 4h18v16H3zM3 9h18M3 14h18M10 9v11',
+    clean:'M10 4h11M10 10h8M3 16h18M3 21h13M5 3v8m-3-4h6',
+    json:'M9 3H7q-2 0-2 3v3q0 3-3 3 3 0 3 3v3q0 3 2 3h2M15 3h2q2 0 2 3v3q0 3 3 3-3 0-3 3v3q0 3-2 3h-2',
+    sql:'M3 6a9 3 0 1 0 18 0 9 3 0 1 0-18 0v12a9 3 0 0 0 18 0V6M3 12a9 3 0 0 0 18 0',
+    jwt:'M12 2l9 4v5q0 7-9 11-9-4-9-11V6zM12 8v7m-3-5 6 3m-6 0 6-3',
+    yaml:'M3 5h3m4 0h11M7 12h3m4 0h7M7 19h3m4 0h7',
+    time:'M2 12a10 10 0 1 0 20 0 10 10 0 1 0-20 0M12 6v6l4 2',
+    hash:'M10 3 6 21M18 3l-4 18M4 9h17M3 15h17',
+    diff:'M4 6h6M7 3v6M14 18h6M3 21 21 3',
+    regex:'M14 3v12M9 6l10 6M9 12l10-6M4 18h2v2H4z',
+    color:'M2 12a10 10 0 1 0 20 0 10 10 0 1 0-20 0M12 2v20M15 6v12M18 9v6',
+    case:'M2 19 8 5l6 14M5 14h6M16 10q6-2 6 3v6m0-6q-8 0-6 5 3 3 6-1',
+    mermaid:'M3 3h7v6H3zM14 15h7v6h-7zM6 9v9h8',
+
     Chat:'M4 4h16v12H9l-5 4V4Z M8 8h8 M8 12h5',
     Dokumen:'M6 3h8l4 4v14H6V3Z M14 3v5h4 M9 12h6 M9 16h6',
     Dev:'m8 6-6 6 6 6 M16 6l6 6-6 6 M14 3l-4 18',
     Ops:'M4 6h16 M4 12h16 M4 18h16 M8 3v6 M16 9v6 M10 15v6',
     Jaringan:'M9 3h6v6H9V3Z M3 15h6v6H3v-6Z M15 15h6v6h-6v-6Z M12 9v3 M6 15v-3h12v3',
   }
-  return <svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinejoin="round" strokeLinecap="round"><path d={paths[category]??paths.Dev}/></svg>
+function ToolIcon({tool}:{tool:Tool}){
+  return <svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinejoin="round" strokeLinecap="round"><path d={paths[tool.id]??paths[tool.cat]??paths.Dev}/></svg>
 }
 
 export function ProductShowcase(){
   const [id,setId]=useState('wa'),[preview,setPreview]=useState({html:'',error:'',loading:true})
-  const visual=useLandingVisual('depth')
+  const visual=useLandingVisual()
   const selected=tools.find(tool=>tool.id===id)!
   useEffect(()=>{let active=true;setPreview({html:'',error:'',loading:true});Promise.resolve().then(()=>selected.run(selected.sample)).then(html=>{if(active)setPreview({html,error:'',loading:false})}).catch(()=>{if(active)setPreview({html:'',error:'Preview gagal dimuat. Buka editor untuk mencoba kembali.',loading:false})});return()=>{active=false}},[selected])
   return <section className="product-showcase" aria-labelledby="showcase-title">
@@ -76,15 +92,20 @@ export function ProductShowcase(){
 
 export function ToolCatalog(){
   const [category,setCategory]=useState('Semua'),[query,setQuery]=useState('')
-  const visible=tools.filter(tool=>(category==='Semua'||category===tool.cat)&&(tool.name+' '+tool.cat+' '+details[tool.id]?.[0]).toLowerCase().includes(query.trim().toLowerCase()))
+  const [examples,setExamples]=useState(false)
+  const visible=tools.filter(tool=>(category==='Semua'||category===tool.cat)&&(tool.id+' '+tool.name+' '+tool.cat+' '+details[tool.id]?.[0]).toLowerCase().includes(query.trim().toLowerCase()))
   return <section id="katalog" className="tool-directory" aria-labelledby="catalog-title">
-    <div className="directory-heading"><h2 id="catalog-title">Pilih alatnya.<br/><span>Selesaikan detailnya.</span></h2><p>{tools.length} tool untuk kode, dokumen,<br/>dan pekerjaan di antaranya.</p></div>
+    <div className="directory-heading"><div><h1 id="catalog-title">Katalog tools</h1><p>{tools.length} alat untuk kode, teks, dan data. Semua diproses di browser Anda.</p></div>
+      <div className="catalog-search"><label htmlFor="catalog-search">Cari di katalog</label>
+        <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></svg>
+        <input id="catalog-search" type="search" value={query} onChange={event=>setQuery(event.target.value)} placeholder="Cari nama atau fungsi tool…"/></div>
+    </div>
     <div className="catalog-controls">
       <div className="category-filter" aria-label="Filter kategori tool">{['Semua',...categories].map(item=><button key={item} aria-pressed={category===item} onClick={()=>setCategory(item)}>{item}<span>{item==='Semua'?tools.length:tools.filter(tool=>tool.cat===item).length}</span></button>)}</div>
-      <div className="catalog-search"><label htmlFor="catalog-search">Cari di katalog</label><input id="catalog-search" type="search" value={query} onChange={event=>setQuery(event.target.value)} placeholder="Nama atau kegunaan tool"/></div>
+      <label className="sample-toggle"><input type="checkbox" checked={examples} onChange={event=>setExamples(event.target.checked)}/> Tampilkan contoh</label>
     </div>
     <p className="catalog-count" role="status">{visible.length} tool ditampilkan{category==='Semua'?'':' dalam '+category}</p>
-    <div className="tool-cards">{visible.map(tool=><ToolCard key={tool.id} tool={tool}/>)}</div>
+    <div className={examples?"tool-cards examples":"tool-cards"}>{visible.map(tool=><ToolCard key={tool.id} tool={tool}/>)}</div>
     {!visible.length&&<div className="catalog-empty"><h3>Tool tidak ditemukan.</h3><p>Ganti kata pencarian atau tampilkan semua kategori.</p><button className="landing-button" onClick={()=>{setCategory('Semua');setQuery('')}}>Reset pencarian</button></div>}
   </section>
 }
@@ -93,14 +114,14 @@ function ToolCard({tool}:{tool:Tool}){
   const [description,kind]=details[tool.id]??['Buka tool untuk memproses input Anda.','Tool']
   const snippet=tool.id==='env'?'DB_HOST=\nDB_PASSWORD=\nDB_NAME=':tool.sample.split('\n').slice(0,3).join('\n')
   return <a href={'#'+tool.id} className={'tool-card tool-card-'+tool.cat.toLowerCase()}>
-    <div className="tool-card-top"><ToolIcon category={tool.cat}/><span>{kind}</span><svg className="tool-open" aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5"><path d="M7 17 17 7M7 7h10v10"/></svg></div>
+    <div className="tool-card-top"><ToolIcon tool={tool}/><span>{kind}</span><svg className="tool-open" aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5"><path d="M7 17 17 7M7 7h10v10"/></svg></div>
     <div className="tool-specimen" aria-hidden="true">{tool.id==='color'?<div className="color-specimen"><span style={{background:'#18B879'}}/><span style={{background:'#08140F'}}/><code>#18B879 / #08140F</code></div>
       :tool.id==='wa'?<div className="message-specimen"><strong>Pengumuman</strong><p><em>Rapat</em> pukul <s>09.00</s> 10.00</p><small>Harap hadir</small></div>
       :tool.id==='md'||tool.id==='csv'?<table className="table-specimen"><thead><tr>{(tool.id==='md'?['A','B']:['nama','kota']).map(value=><th key={value}>{value}</th>)}</tr></thead><tbody><tr>{(tool.id==='md'?['1','2']:['Budi','Jakarta']).map(value=><td key={value}>{value}</td>)}</tr></tbody></table>
       :tool.id==='mermaid'?<svg width="300" height="80" viewBox="0 0 300 80" fill="none"><g stroke="currentColor" strokeWidth="1.5"><rect x="1" y="20" width="78" height="40" rx="6"/><rect x="111" y="20" width="78" height="40" rx="6"/><rect x="221" y="20" width="78" height="40" rx="6"/><path d="M79 40h32m-7-5 7 5-7 5M189 40h32m-7-5 7 5-7 5"/></g><g fill="currentColor" fontSize="12" textAnchor="middle"><text x="40" y="45">Input</text><text x="150" y="45">Parser</text><text x="260" y="45">Preview</text></g></svg>
       :tool.id==='diff'?<div className="diff-specimen"><span>  satu</span><del>- dua</del><ins>+ tiga</ins></div>
       :<pre>{snippet}</pre>}</div>
-    <h3>{tool.name}</h3><p>{description}</p><span className="tool-card-category">{tool.cat}</span>
+    <h2>{tool.name}</h2><p>{description}</p>
   </a>
 }
 

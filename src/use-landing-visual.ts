@@ -1,7 +1,7 @@
 import {useEffect,useRef} from 'react'
 import type {LandingVisual} from './landing-visuals'
 
-export function useLandingVisual(kind:'flow'|'depth',run=0){
+export function useLandingVisual(){
   const host=useRef<HTMLDivElement>(null)
   useEffect(()=>{
     const element=host.current
@@ -22,7 +22,7 @@ export function useLandingVisual(kind:'flow'|'depth',run=0){
         if(!context){failed=true;return}
         const {mountLandingVisual}=await import('./landing-visuals')
         if(disposed||!enabled())return
-        visual=mountLandingVisual(element,canvas,context,kind)
+        visual=mountLandingVisual(element,canvas,context)
         canvas.addEventListener('webglcontextlost',()=>{failed=true;visual?.dispose();visual=undefined},{once:true})
         visual.setActive(true)
       }catch{
@@ -43,6 +43,6 @@ export function useLandingVisual(kind:'flow'|'depth',run=0){
       document.removeEventListener('visibilitychange',sync)
       visual?.dispose()
     }
-  },[kind,run])
+  },[])
   return host
 }
