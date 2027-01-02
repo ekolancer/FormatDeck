@@ -1,3 +1,4 @@
+import {useLanguage,useText,useTerm} from './language'
 import {useEffect,useState} from 'react'
 import {useLandingVisual} from './use-landing-visual'
 import {tools,type Tool} from './tools'
@@ -40,6 +41,42 @@ const details:Record<string,[string,string]>={
   spf:['Urai record SPF atau DMARC untuk dibaca.','DNS'],
 }
 
+const englishDetails:Record<string,[string,string]>={
+  wa:['Preview bold, italic and quoted messages.','Messages'],
+  md:['Preview Markdown headings, tables and text.','Preview'],
+  html:['Run HTML snippets in a sandbox.','Preview'],
+  csv:['Convert CSV rows to a Markdown table.','Convert'],
+  clean:['Remove blank and duplicate lines, then sort text.','Text'],
+  json:['Validate JSON and format indentation.','Format'],
+  'json-tree':['Explore nested objects and arrays.','Inspect'],
+  'json-csv':['Turn an array of flat objects into CSV.','Convert'],
+  'csv-json':['Convert CSV rows into JSON with string values.','Convert'],
+  'yaml-json':['Convert a YAML document into JSON.','Convert'],
+  yaml:['Format YAML or convert JSON to YAML.','Convert'],
+  sql:['Format queries in your SQL dialect.','Format'],
+  jwt:['Read the header and payload without verifying the signature.','Decode'],
+  b64:['Encode text to Base64 and decode it.','Convert'],
+  time:['View timestamps in UTC and Indonesian time zones.','Time'],
+  hash:['Calculate SHA-256, SHA-512 and generate a UUID v4.','Generate'],
+  cron:['Explain cron schedules in Indonesian.','Schedule'],
+  'cron-builder':['Build a schedule and preview it in your time zone.','Schedule'],
+  'json-schema':['Validate JSON against a Draft-07 schema.','Validate'],
+  'json-path':['Find paths and values matching a JSONPath expression.','Inspect'],
+  chmod:['Convert octal permissions to rwx notation.','Permissions'],
+  cidr:['Calculate the IPv4 mask, network and host range.','Network'],
+  case:['Convert text to camelCase, snake_case and more.','Text'],
+  diff:['Compare two texts line by line.','Compare'],
+  latex:['Render mathematical notation from LaTeX.','Preview'],
+  mermaid:['Preview a Mermaid diagram.','Diagram'],
+  regex:['Test regular expressions and locate matches.','Match'],
+  ts:['Generate TypeScript types from JSON.','Convert'],
+  url:['Encode URLs and escape HTML characters.','Convert'],
+  invisible:['Reveal hidden Unicode characters.','Inspect'],
+  color:['Check contrast against WCAG AA.','Accessibility'],
+  env:['Extract variable names and flag duplicate keys.','Configuration'],
+  spf:['Read SPF or DMARC records.','DNS'],
+}
+
 const paths:Record<string,string>={
     md:'M2 5h20v14H2z M5 15V9l3 4 3-4v6 M17 9v6m-2-2 2 2 2-2',
     html:'M8 6l-6 6 6 6 M16 6l6 6-6 6 M14 3l-4 18',
@@ -68,50 +105,54 @@ function ToolIcon({tool}:{tool:Tool}){
 }
 
 export function ProductShowcase(){
+  const tr=useText()
   const [id,setId]=useState('wa'),[preview,setPreview]=useState({html:'',error:'',loading:true})
-  const visual=useLandingVisual()
+  const visual=useLandingVisual(),term=useTerm()
   const selected=tools.find(tool=>tool.id===id)!
   useEffect(()=>{let active=true;setPreview({html:'',error:'',loading:true});Promise.resolve().then(()=>selected.run(selected.sample)).then(html=>{if(active)setPreview({html,error:'',loading:false})}).catch(()=>{if(active)setPreview({html:'',error:'Preview gagal dimuat. Buka editor untuk mencoba kembali.',loading:false})});return()=>{active=false}},[selected])
   return <section className="product-showcase" aria-labelledby="showcase-title">
     <div className="showcase-copy">
-      <h2 id="showcase-title">Bukan cuma kode.<br/><span>Pesan juga perlu rapi.</span></h2>
-      <p>Susun pesan WhatsApp atau periksa dokumen Markdown. Lihat sintaks dan hasilnya berdampingan.</p>
+      <h2 id="showcase-title">{tr('Bukan cuma kode.','Beyond code.')}<br/><span>{tr('Pesan juga perlu rapi.','Format messages too.')}</span></h2>
+      <p>{tr('Susun pesan WhatsApp atau periksa dokumen Markdown. Lihat sintaks dan hasilnya berdampingan.','Write WhatsApp messages or review Markdown documents with a side-by-side preview.')}</p>
       <div className="preview-switch" aria-label="Pilih contoh workspace">
         {['wa','md'].map(value=><button key={value} aria-pressed={id===value} onClick={()=>setId(value)}>{value==='wa'?'WhatsApp':'Markdown'}</button>)}
       </div>
-      <a href={'#'+id} className="showcase-link">Buka {selected.name}</a>
+      <a href={'#'+id} className="showcase-link">{tr('Buka','Open')} {selected.name}</a>
     </div>
     <div className="showcase-scene" aria-label={'Workspace '+selected.name+' dengan input dan hasil nyata'}>
       <div className="workspace-depth" ref={visual} aria-hidden="true"/>
-      <div className="scene-panel scene-nav"><div className="scene-panel-head">Tool workspace <span>Daftar tool</span></div><ul>{categories.map(category=><li key={category}>{category}</li>)}</ul></div>
+      <div className="scene-panel scene-nav"><div className="scene-panel-head">Tool workspace <span>{tr('Daftar tool','Tool list')}</span></div><ul>{categories.map(category=><li key={category}>{term(category)}</li>)}</ul></div>
       <div className="scene-panel scene-editor"><div className="scene-panel-head">{selected.name} <span>Input</span></div><pre>{selected.sample}</pre></div>
-      <div className="scene-panel scene-result" aria-busy={preview.loading}><div className="scene-panel-head">Hasil preview <span>Browser lokal</span></div>{preview.loading?<p role="status">Memuat preview…</p>:preview.error?<p role="alert">{preview.error}</p>:<iframe title={'Hasil preview '+selected.name} loading="lazy" width="560" height="180" sandbox="" referrerPolicy="no-referrer" srcDoc={htmlPreviewDocument('<style>body{margin:0;padding:16px;color:#173027;font:14px/1.7 system-ui,sans-serif;overflow-wrap:anywhere}h1{font-size:22px;margin:0 0 12px}table{border-collapse:collapse;width:100%}th,td{border:1px solid #a7b8ac;padding:6px;text-align:left}blockquote{margin:8px 0;padding-left:8px}code{font-family:monospace}</style>'+staticPreviewMarkup(preview.html))}/>}</div>
+      <div className="scene-panel scene-result" aria-busy={preview.loading}><div className="scene-panel-head">{tr('Hasil preview','Preview')} <span>{tr('Browser lokal','Local browser')}</span></div>{preview.loading?<p role="status">{tr('Memuat preview…','Loading preview…')}</p>:preview.error?<p role="alert">{preview.error}</p>:<iframe title={'Hasil preview '+selected.name} loading="lazy" width="560" height="180" sandbox="" referrerPolicy="no-referrer" srcDoc={htmlPreviewDocument('<style>body{margin:0;padding:16px;color:#173027;font:14px/1.7 system-ui,sans-serif;overflow-wrap:anywhere}h1{font-size:22px;margin:0 0 12px}table{border-collapse:collapse;width:100%}th,td{border:1px solid #a7b8ac;padding:6px;text-align:left}blockquote{margin:8px 0;padding-left:8px}code{font-family:monospace}</style>'+staticPreviewMarkup(preview.html))}/>}</div>
     </div>
   </section>
 }
 
 export function ToolCatalog(){
+  const tr=useText()
+  const term=useTerm()
   const [category,setCategory]=useState('Semua'),[query,setQuery]=useState('')
   const [examples,setExamples]=useState(false)
-  const visible=tools.filter(tool=>(category==='Semua'||category===tool.cat)&&(tool.id+' '+tool.name+' '+tool.cat+' '+details[tool.id]?.[0]).toLowerCase().includes(query.trim().toLowerCase()))
+  const visible=tools.filter(tool=>(category==='Semua'||category===tool.cat)&&(tool.id+' '+term(tool.name)+' '+term(tool.cat)+' '+tr(details[tool.id]?.[0]??'',englishDetails[tool.id]?.[0]??'')).toLowerCase().includes(query.trim().toLowerCase()))
   return <section id="katalog" className="tool-directory" aria-labelledby="catalog-title">
-    <div className="directory-heading"><div><h1 id="catalog-title">Katalog tools</h1><p>{tools.length} alat untuk kode, teks, dan data. Semua diproses di browser Anda.</p></div>
-      <div className="catalog-search"><label htmlFor="catalog-search">Cari di katalog</label>
+    <div className="directory-heading"><div><h1 id="catalog-title">{tr('Katalog tools','Tool library')}</h1><p>{tools.length} {tr('alat untuk kode, teks, dan data. Semua diproses di browser Anda.','tools for code, text and data. Everything runs in your browser.')}</p></div>
+      <div className="catalog-search"><label htmlFor="catalog-search">{tr('Cari di katalog','Search the library')}</label>
         <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></svg>
-        <input id="catalog-search" type="search" value={query} onChange={event=>setQuery(event.target.value)} placeholder="Cari nama atau fungsi tool…"/></div>
+        <input id="catalog-search" type="search" value={query} onChange={event=>setQuery(event.target.value)} placeholder={tr('Cari nama atau fungsi tool…','Search by name or function…')}/></div>
     </div>
     <div className="catalog-controls">
-      <div className="category-filter" aria-label="Filter kategori tool">{['Semua',...categories].map(item=><button key={item} aria-pressed={category===item} onClick={()=>setCategory(item)}>{item}<span>{item==='Semua'?tools.length:tools.filter(tool=>tool.cat===item).length}</span></button>)}</div>
-      <label className="sample-toggle"><input type="checkbox" checked={examples} onChange={event=>setExamples(event.target.checked)}/> Tampilkan contoh</label>
+      <div className="category-filter" aria-label={tr('Filter kategori tool','Filter by category')}>{['Semua',...categories].map(item=><button key={item} aria-pressed={category===item} onClick={()=>setCategory(item)}>{item==='Semua'?tr('Semua','All'):term(item)}<span>{item==='Semua'?tools.length:tools.filter(tool=>tool.cat===item).length}</span></button>)}</div>
+      <label className="sample-toggle"><input type="checkbox" checked={examples} onChange={event=>setExamples(event.target.checked)}/> {tr('Tampilkan contoh','Show samples')}</label>
     </div>
-    <p className="catalog-count" role="status">{visible.length} tool ditampilkan{category==='Semua'?'':' dalam '+category}</p>
+    <p className="catalog-count" role="status">{visible.length} {tr('tool ditampilkan','tools shown')}{category==='Semua'?'':tr(' dalam ',' in ')+term(category)}</p>
     <div className={examples?"tool-cards examples":"tool-cards"}>{visible.map(tool=><ToolCard key={tool.id} tool={tool}/>)}</div>
-    {!visible.length&&<div className="catalog-empty"><h3>Tool tidak ditemukan.</h3><p>Ganti kata pencarian atau tampilkan semua kategori.</p><button className="landing-button" onClick={()=>{setCategory('Semua');setQuery('')}}>Reset pencarian</button></div>}
+    {!visible.length&&<div className="catalog-empty"><h3>{tr('Tool tidak ditemukan.','No tools found.')}</h3><p>{tr('Ganti kata pencarian atau tampilkan semua kategori.','Try another search or show all categories.')}</p><button className="landing-button" onClick={()=>{setCategory('Semua');setQuery('')}}>{tr('Reset pencarian','Reset search')}</button></div>}
   </section>
 }
 
 function ToolCard({tool}:{tool:Tool}){
-  const [description,kind]=details[tool.id]??['Buka tool untuk memproses input Anda.','Tool']
+  const term=useTerm()
+  const [description,kind]=useLanguage()==='en'?englishDetails[tool.id]??details[tool.id]:details[tool.id]
   const snippet=tool.id==='env'?'DB_HOST=\nDB_PASSWORD=\nDB_NAME=':tool.sample.split('\n').slice(0,3).join('\n')
   return <a href={'#'+tool.id} className={'tool-card tool-card-'+tool.cat.toLowerCase()}>
     <div className="tool-card-top"><ToolIcon tool={tool}/><span>{kind}</span><svg className="tool-open" aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5"><path d="M7 17 17 7M7 7h10v10"/></svg></div>
@@ -121,18 +162,19 @@ function ToolCard({tool}:{tool:Tool}){
       :tool.id==='mermaid'?<svg width="300" height="80" viewBox="0 0 300 80" fill="none"><g stroke="currentColor" strokeWidth="1.5"><rect x="1" y="20" width="78" height="40" rx="6"/><rect x="111" y="20" width="78" height="40" rx="6"/><rect x="221" y="20" width="78" height="40" rx="6"/><path d="M79 40h32m-7-5 7 5-7 5M189 40h32m-7-5 7 5-7 5"/></g><g fill="currentColor" fontSize="12" textAnchor="middle"><text x="40" y="45">Input</text><text x="150" y="45">Parser</text><text x="260" y="45">Preview</text></g></svg>
       :tool.id==='diff'?<div className="diff-specimen"><span>  satu</span><del>- dua</del><ins>+ tiga</ins></div>
       :<pre>{snippet}</pre>}</div>
-    <h2>{tool.name}</h2><p>{description}</p>
+    <h2>{term(tool.name)}</h2><p>{description}</p>
   </a>
 }
 
 export function WorkflowSection(){
+  const tr=useText()
   return <section className="workflow-section" aria-labelledby="workflow-title">
-    <div className="workflow-heading"><h2 id="workflow-title">Dari input mentah<br/>ke hasil siap pakai.</h2><p>Input diproses di browser. Tool favorit bisa Anda pin, lalu buka kembali lewat pencarian.</p></div>
+    <div className="workflow-heading"><h2 id="workflow-title">{tr('Dari input mentah','From raw input')}<br/>{tr('ke hasil siap pakai.','to usable output.')}</h2><p>{tr('Input diproses di browser. Tool favorit bisa Anda pin, lalu buka kembali lewat pencarian.','Your browser processes the input. Pin your favorite tools and find them again with search.')}</p></div>
     <div className="workflow-track" aria-label="Alur penggunaan formatter">
-      <div><svg aria-hidden="true" width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5"><path d="M5 3h10l4 4v14H5V3Zm10 0v5h4M8 12h8M8 16h5"/></svg><h3>Tempel input</h3><p>Pakai data Anda atau contoh bawaan.</p></div>
-      <div><svg aria-hidden="true" width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5"><path d="m4 8 4 4-4 4M12 7h8M12 12h5M12 17h8"/></svg><h3>Periksa hasil</h3><p>Format dan preview mengikuti input.</p></div>
-      <div><svg aria-hidden="true" width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5"><path d="M8 8h12v13H8V8ZM16 8V3H3v14h5"/></svg><h3>Salin untuk dipakai</h3><p>Ambil hasil lewat tombol Salin hasil.</p></div>
+      <div><svg aria-hidden="true" width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5"><path d="M5 3h10l4 4v14H5V3Zm10 0v5h4M8 12h8M8 16h5"/></svg><h3>{tr('Tempel input','Paste text')}</h3><p>{tr('Pakai data Anda atau contoh bawaan.','Use your data or a built-in sample.')}</p></div>
+      <div><svg aria-hidden="true" width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5"><path d="m4 8 4 4-4 4M12 7h8M12 12h5M12 17h8"/></svg><h3>{tr('Periksa hasil','Check the result')}</h3><p>{tr('Format dan preview mengikuti input.','Formatting and previews update as you type.')}</p></div>
+      <div><svg aria-hidden="true" width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5"><path d="M8 8h12v13H8V8ZM16 8V3H3v14h5"/></svg><h3>{tr('Salin untuk dipakai','Copy the result')}</h3><p>{tr('Ambil hasil lewat tombol Salin hasil.','Use the Copy output button.')}</p></div>
     </div>
-    <div className="workflow-action"><p>Mulai dengan pesan yang sedang Anda tulis.</p><a href="#wa" className="landing-button landing-button-primary">Buka WhatsApp Formatter</a></div>
+    <div className="workflow-action"><p>{tr('Mulai dengan pesan yang sedang Anda tulis.','Try it with a message you are writing.')}</p><a href="#wa" className="landing-button landing-button-primary">{tr('Buka WhatsApp Formatter','Open WhatsApp Formatter')}</a></div>
   </section>
 }

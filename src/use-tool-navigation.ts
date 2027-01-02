@@ -1,7 +1,7 @@
 import {useCallback,useEffect,useRef,useState,type MouseEvent} from 'react'
 
 const historyIndex='formatdeckIndex'
-const confirmLeave=()=>window.confirm('Perubahan editor akan hilang. Tinggalkan editor?')
+const confirmLeave=()=>window.confirm(document.documentElement.lang==='en'?'Discard changes in all tabs and leave the editor?':'Perubahan di semua tab akan hilang. Tinggalkan editor?')
 
 export function useToolNavigation(){
   const [hash,setHash]=useState(location.hash),[dirty,setDirty]=useState(false)

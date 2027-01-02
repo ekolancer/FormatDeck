@@ -10,6 +10,27 @@ Komponen landing: `src/Landing.tsx` (susunan halaman), `src/Hero.tsx` (hero dan 
     npm run build   # hasil di dist/, siap untuk Cloudflare Pages
     npm test   # landing, formatter, UTF-8, editor, dan recovery
 
+## Tab, bahasa dan pintasan
+
+Setiap tool memiliki tab dokumen sendiri. Pilih **+ Tab baru** untuk bekerja dengan input kosong. Setiap dokumen menyimpan input, pengaturan, serta riwayat undo dalam memori. Titik di samping nama tab menandai perubahan. Menutup tab yang diedit memerlukan konfirmasi. Berpindah tool atau meninggalkan editor mengakhiri semua tab tool tersebut setelah konfirmasi jika ada perubahan. Simpan hasil sebelum memuat ulang. Izin JavaScript pada pratinjau HTML direset saat berpindah tab.
+
+| Pintasan | Tindakan |
+| --- | --- |
+| Ctrl/Cmd+K atau Ctrl/Cmd+Shift+P | Buka palet perintah |
+| ↑ / ↓ lalu Enter | Pilih dan jalankan perintah atau buka tool |
+| Alt+N / Alt+W | Tambah tab / tutup tab aktif jika ada lebih dari satu |
+| Alt+[ / Alt+] | Pindah ke tab sebelumnya / berikutnya |
+
+Di **Cari tool**, pilih **Bahasa · English** atau **Language · Indonesia**. Pilihan bahasa disimpan di perangkat. Antarmuka utama, katalog dan kontrol editor tersedia dalam dua bahasa. Contoh, sebagian diagnostik parser, dan hasil tool berbahasa Indonesia tidak diterjemahkan otomatis.
+
+## Akses offline
+
+Jalankan `npm run build` dan sajikan seluruh `dist/` pada root HTTPS atau gunakan `npm run preview` di localhost. Build menghasilkan `sw.js` beserta daftar aset berversi. Mode offline tidak tersedia pada server pengembangan.
+
+Saat daring, buka **Cari tool** dan pilih **Aktifkan offline**. Tunggu **Offline aktif** sebelum memutus koneksi. Gunakan menu instalasi browser jika tersedia. Cache berisi halaman aplikasi, perantara pratinjau, ikon, manifest, font dan modul build. Input, hasil, dan file yang dibuka tidak dimasukkan ke cache. Permintaan eksternal dan URL dengan parameter kueri tidak disimpan.
+
+Setelah pembaruan terunduh, tutup seluruh tab FormatDeck untuk beralih versi. Pilih **Offline aktif · Nonaktifkan** untuk melepas service worker dan menghapus cache FormatDeck. Jika browser menghapus cache, nonaktifkan lalu aktifkan lagi saat daring.
+
 ## Workflow editor
 
 - **Buka file** atau drag-and-drop ke panel editor: satu file UTF-8, maksimum **5 MiB**. BOM UTF-8 diterima; file biner atau encoding tidak valid ditolak tanpa mengubah input. Impor berikutnya meminta konfirmasi jika input sudah diedit atau berasal dari file sebelumnya. Batal/Escape mempertahankan input.
@@ -63,4 +84,4 @@ Ganti URL dengan origin staging saat menguji sebelum promosi. Tes ini mengecek h
 
 Menambah tool: tambahkan satu entri di `src/tools.ts`.
 
-Belum ada: cURL ke kode, Docker ke Compose, dekoder sertifikat, header email, SSH builder, PWA, share via URL.
+Belum ada: cURL ke kode, Docker ke Compose, dekoder sertifikat, header email, SSH builder, share via URL.

@@ -1,3 +1,4 @@
+import {useText,useTerm} from './language'
 import {useEffect,useImperativeHandle,useMemo,useRef,useState,type CSSProperties,type DragEvent,type Ref} from 'react'
 import {useEditorHistory,type EditorSelection,type EditorSnapshot} from './editor-history'
 import {tools,type Tool} from './tools'
@@ -14,7 +15,8 @@ type Issue=ReturnType<typeof errorDetails>
 type Result={source:string;settings:Settings;out:string;issue?:Issue;warning?:string;cancelled?:boolean;loadFailed?:boolean}
 export type EditorAction={label:string;keywords:string;run:()=>void;disabled?:boolean}
 export type EditorControls={actions:EditorAction[];focusInput:()=>void}
-export function Workspace({tool,fav,toggle,onDirtyChange,controls,initialInput,onOpenWith}:{tool:Tool;fav:boolean;toggle:()=>void;onDirtyChange?:(dirty:boolean)=>void;controls?:Ref<EditorControls>;initialInput?:string;onOpenWith?:(id:string,text:string)=>boolean}){
+export function Workspace({active=true,blank=false,tool,fav,toggle,onDirtyChange,controls,initialInput,onOpenWith}:{active?:boolean;blank?:boolean;tool:Tool;fav:boolean;toggle:()=>void;onDirtyChange?:(dirty:boolean)=>void;controls?:Ref<EditorControls>;initialInput?:string;onOpenWith?:(id:string,text:string)=>boolean}){
+  const tr=useText(),term=useTerm()
   const [input,setInput]=useState(initialInput??tool.sample),[settings,setSettings]=useState<Settings>({...defaultSettings})
   const [result,setResult]=useState<Result|null>(null),[htmlScripts,setHtmlScripts]=useState(false)
   const loadedPreviews=useRef(new WeakSet<HTMLIFrameElement>())
@@ -24,7 +26,7 @@ export function Workspace({tool,fav,toggle,onDirtyChange,controls,initialInput,o
   const [flowNotice,setFlowNotice]=useState('')
   const [wrap,setWrap]=useState(false),[split,setSplit]=useState(50),[expanded,setExpanded]=useState(false),[fullScreen,setFullScreen]=useState(false)
   const [query,setQuery]=useState(''),[replacement,setReplacement]=useState(''),[findNotice,setFindNotice]=useState('')
-  const [saved,setSaved]=useState<string|null>(initialInput===undefined?tool.sample:null)
+  const [saved,setSaved]=useState<string|null>(blank?'':initialInput===undefined?tool.sample:null)
   const suggestions=useMemo(()=>detectFormats(input).flatMap(id=>tools.find(candidate=>candidate.id===id)??[]),[input])
   const bytes=useMemo(()=>new TextEncoder().encode(input).byteLength,[input])
   const lines=useMemo(()=>{let count=1;for(let i=0;i<input.length;i++){const c=input.charCodeAt(i);if(c===10||c===13&&input.charCodeAt(i+1)!==10)count++}return count},[input])
@@ -33,7 +35,7 @@ export function Workspace({tool,fav,toggle,onDirtyChange,controls,initialInput,o
   const findDialog=useRef<HTMLDialogElement>(null),findField=useRef<HTMLInputElement>(null),findSelection=useRef<EditorSelection>({start:0,end:0})
   const beforeEdit=useRef<EditorSnapshot|null>(null),editor=useRef<HTMLElement>(null),fullScreenButton=useRef<HTMLButtonElement>(null)
   const textarea=useRef<HTMLTextAreaElement>(null),gutter=useRef<HTMLPreElement>(null),picker=useRef<HTMLInputElement>(null),confirm=useRef<HTMLDialogElement>(null)
-  const revision=useRef(0),readId=useRef(0),dirty=useRef(initialInput!==undefined),mounted=useRef(true),dragDepth=useRef(0),cancelRun=useRef<(()=>void)|null>(null)
+  const revision=useRef(0),readId=useRef(0),dirty=useRef(!blank&&initialInput!==undefined),mounted=useRef(true),dragDepth=useRef(0),cancelRun=useRef<(()=>void)|null>(null)
   const compareDialog=useRef<HTMLDialogElement>(null),compareRun=useRef<AbortController|null>(null),compareButton=useRef<HTMLButtonElement>(null)
   const [cancelable,setCancelable]=useState(false)
   const busy=Boolean(input.trim())&&(!result||result.source!==input||result.settings!==settings)
@@ -45,7 +47,7 @@ export function Workspace({tool,fav,toggle,onDirtyChange,controls,initialInput,o
   const exportText=tool.id==='wa'||tool.id==='json-tree'?input:out
   const blocksTransfer=Boolean(warning&&tool.id==='json')
   const destinations=(resultDestinations[tool.id]??[]).flatMap(id=>tools.find(candidate=>candidate.id===id)??[])
-  const transferred=useRef(initialInput!==undefined)
+  const transferred=useRef(!blank&&initialInput!==undefined)
   useEffect(()=>{if(transferred.current)onDirtyChange?.(true)},[onDirtyChange])
   useEffect(()=>{
     mounted.current=true
@@ -55,7 +57,7 @@ export function Workspace({tool,fav,toggle,onDirtyChange,controls,initialInput,o
     if(!ready||(comparison&&comparison.source!==result))compareDialog.current?.close()
   },[ready,result,comparison])
   useEffect(()=>{
-    if(!input.trim())return
+    if(!active||!input.trim())return
     let live=true,controller:AbortController|undefined
     const sourceRevision=revision.current
     const worker=shouldUseWorker(tool.id,input)
@@ -66,8 +68,8 @@ export function Workspace({tool,fav,toggle,onDirtyChange,controls,initialInput,o
       job.then(out=>{if(live&&sourceRevision===revision.current)setResult({source:input,settings,out,warning})}).catch(error=>{if(live&&sourceRevision===revision.current&&error?.name!=='AbortError')setResult({source:input,settings,out:'',issue:errorDetails(error,input),loadFailed:error?.name==='ModuleLoadError'})}).finally(()=>{if(live){cancelRun.current=null;setCancelable(false)}})
     },200)
     return()=>{live=false;clearTimeout(timer);controller?.abort();cancelRun.current=null;setCancelable(false)}
-  },[input,settings,tool])
-  useEffect(()=>{if(pending&&!confirm.current?.open)confirm.current?.showModal()},[pending])
+  },[active,input,settings,tool])
+  useEffect(()=>{if(active&&pending&&!confirm.current?.open)confirm.current?.showModal()},[active,pending])
   const snapshot=():EditorSnapshot=>{
     const el=textarea.current
     const start=el?.selectionStart??0,end=el?.selectionEnd??0
@@ -105,7 +107,7 @@ export function Workspace({tool,fav,toggle,onDirtyChange,controls,initialInput,o
   }
   const change=(text:string,selection?:EditorSelection,before=snapshot(),kind?:string,baseline=saved)=>{
     if(exceedsInputLimit(text)){
-      setFileError('Input melebihi batas 5 MiB. Input sebelumnya tetap disimpan.');return false
+      setFileError(tr('Input melebihi batas 5 MiB. Input sebelumnya tetap disimpan.','Input exceeds 5 MiB. Previous input was retained.'));return false
     }
     if(text===input)return true
     editorHistory.record(before,selection??{start:text.length,end:text.length},kind)
@@ -124,9 +126,9 @@ export function Workspace({tool,fav,toggle,onDirtyChange,controls,initialInput,o
   const openFiles=async(files:FileList|File[])=>{
     const id=++readId.current,startRevision=revision.current
     setFileError('');setNotice('');setFlowNotice('')
-    if(files.length!==1){setReading(false);setFileError('Pilih satu file teks UTF-8 setiap kali impor.');return}
+    if(files.length!==1){setReading(false);setFileError(tr('Pilih satu file teks UTF-8 setiap kali impor.','Select one UTF-8 file at a time.'));return}
     const file=files[0]
-    if(file.size>MAX_FILE_BYTES){setReading(false);setFileError('File melebihi batas 5 MiB. Input tidak diubah.');return}
+    if(file.size>MAX_FILE_BYTES){setReading(false);setFileError(tr('File melebihi batas 5 MiB. Input tidak diubah.','File exceeds 5 MiB. Input unchanged.'));return}
     setReading(true)
     try{
       const text=decodeTextFile(new Uint8Array(await file.arrayBuffer()))
@@ -137,7 +139,7 @@ export function Workspace({tool,fav,toggle,onDirtyChange,controls,initialInput,o
     finally{if(mounted.current&&id===readId.current)setReading(false)}
   }
   const drop=(event:DragEvent)=>{event.preventDefault();dragDepth.current=0;setDragging(false);if(event.dataTransfer.files.length)void openFiles(event.dataTransfer.files)}
-  const copy=async()=>{try{await navigator.clipboard.writeText(exportText);if(mounted.current)setNotice('Hasil disalin')}catch{if(mounted.current)setFileError('Clipboard tidak tersedia. Pilih hasil dan salin manual.')}}
+  const copy=async()=>{try{await navigator.clipboard.writeText(exportText);if(mounted.current)setNotice(tr('Hasil disalin','Output copied'))}catch{if(mounted.current)setFileError(tr('Clipboard tidak tersedia. Pilih hasil dan salin manual.','Clipboard unavailable. Select the output and copy manually.'))}}
   const download=()=>{
     setFileError('')
     let url=''
@@ -173,14 +175,14 @@ export function Workspace({tool,fav,toggle,onDirtyChange,controls,initialInput,o
   const findNext=()=>{
     if(!query)return
     const index=nextMatch(findSelection.current.end)
-    if(index<0)setFindNotice('Teks tidak ditemukan.')
+    if(index<0)setFindNotice(tr('Teks tidak ditemukan.','Text not found.'))
     else highlight(index)
   }
   const replace=(all:boolean)=>{
     if(!query)return
     const {start,end}=findSelection.current
     const index=start!==end&&input.slice(start,end)===query?start:nextMatch(end)
-    if(index<0){setFindNotice('Teks tidak ditemukan.');return}
+    if(index<0){setFindNotice(tr('Teks tidak ditemukan.','Text not found.'));return}
     const cursor=index+replacement.length,selection={start:cursor,end:cursor}
     if(all&&replacement.length>query.length){
       let size=input.length
@@ -246,14 +248,14 @@ export function Workspace({tool,fav,toggle,onDirtyChange,controls,initialInput,o
   useImperativeHandle(controls,()=>({
     focusInput:()=>textarea.current?.focus({preventScroll:true}),
     actions:[
-      {label:'Cari dan ganti',keywords:'find replace pencarian',run:openFind},
-      {label:'Urungkan',keywords:'undo',run:()=>restore('undo'),disabled:!editorHistory.canUndo},
-      {label:'Ulangi',keywords:'redo',run:()=>restore('redo'),disabled:!editorHistory.canRedo},
-      {label:wrap?'Nonaktifkan bungkus baris':'Bungkus baris',keywords:'word wrap',run:()=>setWrap(!wrap)},
-      {label:isFullScreen?'Keluar layar penuh':'Layar penuh',keywords:'fullscreen',run:toggleFullScreen},
-      {label:'Buka file',keywords:'open import impor',run:()=>picker.current?.click(),disabled:reading},
-      {label:'Salin hasil',keywords:'copy',run:()=>void copy(),disabled:!out||busy||reading},
-      {label:'Unduh hasil',keywords:'download export ekspor',run:download,disabled:!out||busy||reading}
+      {label:tr('Cari dan ganti','Find and replace'),keywords:'find replace pencarian',run:openFind},
+      {label:tr('Urungkan','Undo'),keywords:'undo',run:()=>restore('undo'),disabled:!editorHistory.canUndo},
+      {label:tr('Ulangi','Redo'),keywords:'redo',run:()=>restore('redo'),disabled:!editorHistory.canRedo},
+      {label:wrap?tr('Nonaktifkan bungkus baris','Disable line wrap'):tr('Bungkus baris','Wrap lines'),keywords:'word wrap',run:()=>setWrap(!wrap)},
+      {label:isFullScreen?tr('Keluar layar penuh','Exit full screen'):tr('Layar penuh','Full screen'),keywords:'fullscreen',run:toggleFullScreen},
+      {label:tr('Buka file','Open file'),keywords:'open import impor',run:()=>picker.current?.click(),disabled:reading},
+      {label:tr('Salin hasil','Copy output'),keywords:'copy',run:()=>void copy(),disabled:!out||busy||reading},
+      {label:tr('Unduh hasil','Download output'),keywords:'download export ekspor',run:download,disabled:!out||busy||reading}
     ]
   }))
   const transfer=(id:string,text:string)=>{
@@ -277,46 +279,53 @@ export function Workspace({tool,fav,toggle,onDirtyChange,controls,initialInput,o
       if(!controller.signal.aborted)setComparison({source:result,error:error instanceof Error&&error.message==='Teks terlalu panjang'?'Perbandingan melewati batas kerja Text Diff. Gunakan input yang lebih pendek.':'Perbandingan gagal. Input dan hasil tetap tersedia.'})
     })
   }
+  useEffect(()=>{
+    if(!active){
+      setHtmlScripts(false)
+      setDragging(false)
+    }
+  },[active])
+  if(!active)return null
   const body='min-h-0 flex-1 overflow-auto p-3 font-mono text-[13px] leading-6'
   return <main ref={editor} className={'workspace-editor flex min-w-0 flex-1 flex-col bg-panel'+(expanded?' workspace-expanded':'')}>
     <header className="workspace-header flex flex-wrap items-center gap-2 border-b border-line px-4 py-3 text-sm">
-      <div className="mr-auto"><h1 className="text-lg font-bold tracking-tight">{tool.name}</h1><p className="text-xs text-muted">{tool.cat}</p></div>
-      <button className="btn" aria-pressed={fav} onClick={toggle}>{fav?'Lepas pin':'Pin'}</button>
-      <button className="btn" onClick={()=>{change(tool.sample)}}>Contoh</button>
-      <button className="btn" onClick={()=>{change('')}}>Hapus</button>
-      <button className="btn" onClick={()=>picker.current?.click()} disabled={reading}>Buka file</button>
-      <button className="btn" disabled={!out||busy||reading} onClick={download}>Unduh hasil</button>
-      <button className="btn primary" disabled={!out||busy||reading} onClick={copy}>Salin hasil</button>
-      {cancelable&&<button className="btn" onClick={()=>{cancelRun.current?.();setResult({source:input,settings,out:'',cancelled:true});setCancelable(false)}}>Batalkan proses</button>}
-      <input ref={picker} type="file" tabIndex={-1} hidden aria-label="File teks UTF-8" onChange={event=>{if(event.target.files?.length)void openFiles(event.target.files);event.target.value=''}}/>
+      <div className="mr-auto"><h1 className="text-lg font-bold tracking-tight">{term(tool.name)}</h1><p className="text-xs text-muted">{term(tool.cat)}</p></div>
+      <button className="btn" aria-pressed={fav} onClick={toggle}>{fav?tr('Lepas pin','Unpin'):'Pin'}</button>
+      <button className="btn" onClick={()=>{change(tool.sample)}}>{tr('Contoh','Sample')}</button>
+      <button className="btn" onClick={()=>{change('')}}>{tr('Hapus','Clear')}</button>
+      <button className="btn" onClick={()=>picker.current?.click()} disabled={reading}>{tr('Buka file','Open file')}</button>
+      <button className="btn" disabled={!out||busy||reading} onClick={download}>{tr('Unduh hasil','Download output')}</button>
+      <button className="btn primary" disabled={!out||busy||reading} onClick={copy}>{tr('Salin hasil','Copy output')}</button>
+      {cancelable&&<button className="btn" onClick={()=>{cancelRun.current?.();setResult({source:input,settings,out:'',cancelled:true});setCancelable(false)}}>{tr('Batalkan proses','Cancel processing')}</button>}
+      <input ref={picker} type="file" tabIndex={-1} hidden aria-label={tr('File teks UTF-8','UTF-8 text file')} onChange={event=>{if(event.target.files?.length)void openFiles(event.target.files);event.target.value=''}}/>
     </header>
-    <div className="editor-actions" role="group" aria-label="Kontrol editor">
-      <button className="btn" onClick={openFind}>Cari dan ganti</button>
-      <button className="btn" disabled={!editorHistory.canUndo} onClick={()=>restore('undo')}>Urungkan</button>
-      <button className="btn" disabled={!editorHistory.canRedo} onClick={()=>restore('redo')}>Ulangi</button>
-      <button className="btn" onClick={()=>setWrap(!wrap)} aria-pressed={wrap}>Bungkus baris</button>
-      <button className="btn" ref={fullScreenButton} onClick={toggleFullScreen} aria-pressed={isFullScreen}>{isFullScreen?'Keluar layar penuh':'Layar penuh'}</button>
-      <label className="editor-split">Lebar panel input<input type="range" min="25" max="75" step="5" value={split} onChange={event=>adjustSplit(event.currentTarget.valueAsNumber)}/></label>
+    <div className="editor-actions" role="group" aria-label={tr('Kontrol editor','Editor controls')}>
+      <button className="btn" onClick={openFind}>{tr('Cari dan ganti','Find and replace')}</button>
+      <button className="btn" disabled={!editorHistory.canUndo} onClick={()=>restore('undo')}>{tr('Urungkan','Undo')}</button>
+      <button className="btn" disabled={!editorHistory.canRedo} onClick={()=>restore('redo')}>{tr('Ulangi','Redo')}</button>
+      <button className="btn" onClick={()=>setWrap(!wrap)} aria-pressed={wrap}>{tr('Bungkus baris','Wrap lines')}</button>
+      <button className="btn" ref={fullScreenButton} onClick={toggleFullScreen} aria-pressed={isFullScreen}>{isFullScreen?tr('Keluar layar penuh','Exit full screen'):tr('Layar penuh','Full screen')}</button>
+      <label className="editor-split">{tr('Lebar panel input','Input pane width')}<input type="range" min="25" max="75" step="5" value={split} onChange={event=>adjustSplit(event.currentTarget.valueAsNumber)}/></label>
     </div>
-    {['json','yaml','sql','case'].includes(tool.id)&&<fieldset className="workspace-settings"><legend>Pengaturan {tool.name}</legend>
-      {['json','yaml','sql'].includes(tool.id)&&<label>Indentasi<select value={settings.indent} onChange={e=>update('indent',e.target.value as Settings['indent'])}><option value="2">2 spasi</option><option value="4">4 spasi</option>{tool.id!=='yaml'&&<option value="tab">Tab</option>}</select></label>}
+    {['json','yaml','sql','case'].includes(tool.id)&&<fieldset className="workspace-settings"><legend>{tr('Pengaturan '+tool.name,term(tool.name)+' settings')}</legend>
+      {['json','yaml','sql'].includes(tool.id)&&<label>{tr('Indentasi','Indentation')}<select value={settings.indent} onChange={e=>update('indent',e.target.value as Settings['indent'])}><option value="2">{tr('2 spasi','2 spaces')}</option><option value="4">{tr('4 spasi','4 spaces')}</option>{tool.id!=='yaml'&&<option value="tab">Tab</option>}</select></label>}
       {tool.id==='json'&&<label className="settings-checkbox"><input type="checkbox" checked={settings.minify} onChange={e=>update('minify',e.target.checked)}/>Minify JSON</label>}
-      {tool.id==='sql'&&<><label>Dialek SQL<select value={settings.dialect} onChange={e=>update('dialect',e.target.value as Settings['dialect'])}>{['postgresql','mysql','sqlite','tsql','sql'].map(value=><option key={value} value={value}>{value==='tsql'?'Transact-SQL':value==='sql'?'SQL standar':value==='postgresql'?'PostgreSQL':value==='mysql'?'MySQL':'SQLite'}</option>)}</select></label><label>Keyword<select value={settings.keywordCase} onChange={e=>update('keywordCase',e.target.value as Settings['keywordCase'])}><option value="upper">UPPERCASE</option><option value="lower">lowercase</option><option value="preserve">Pertahankan</option></select></label></>}
-      {tool.id==='case'&&<label>Format teks<select value={settings.textCase} onChange={e=>update('textCase',e.target.value as Settings['textCase'])}><option value="all">Semua format</option><option value="upper">UPPERCASE</option><option value="lower">lowercase</option><option value="title">Title Case</option><option value="camel">camelCase</option><option value="snake">snake_case</option><option value="kebab">kebab-case</option></select></label>}
+      {tool.id==='sql'&&<><label>{tr('Dialek SQL','SQL dialect')}<select value={settings.dialect} onChange={e=>update('dialect',e.target.value as Settings['dialect'])}>{['postgresql','mysql','sqlite','tsql','sql'].map(value=><option key={value} value={value}>{value==='tsql'?'Transact-SQL':value==='sql'?tr('SQL standar','Standard SQL'):value==='postgresql'?'PostgreSQL':value==='mysql'?'MySQL':'SQLite'}</option>)}</select></label><label>Keyword<select value={settings.keywordCase} onChange={e=>update('keywordCase',e.target.value as Settings['keywordCase'])}><option value="upper">UPPERCASE</option><option value="lower">lowercase</option><option value="preserve">{tr('Pertahankan','Preserve')}</option></select></label></>}
+      {tool.id==='case'&&<label>{tr('Format teks','Text case')}<select value={settings.textCase} onChange={e=>update('textCase',e.target.value as Settings['textCase'])}><option value="all">{tr('Semua format','All formats')}</option><option value="upper">UPPERCASE</option><option value="lower">lowercase</option><option value="title">Title Case</option><option value="camel">camelCase</option><option value="snake">snake_case</option><option value="kebab">kebab-case</option></select></label>}
     </fieldset>}
     <AnalysisSettings key={tool.id} id={tool.id} input={input} settings={settings} setOption={update} setInput={change} onError={setFileError}/>
-    <div className="file-hint"><span>{reading?'Membaca file…':'Buka atau jatuhkan satu file teks UTF-8, maksimum 5 MiB. Input tidak disimpan sebagai draft.'}</span><span role="status">{notice}</span></div>
-    {onOpenWith&&suggestions.length>0&&<div className="editor-actions workspace-flow" role="group" aria-label="Saran format">
-      <span>{suggestions.length>1?'Beberapa kemungkinan format:':'Kemungkinan format:'}</span>
-      {suggestions.map(candidate=>candidate.id===tool.id?<span key={candidate.id}>{candidate.name} (aktif)</span>:<button key={candidate.id} className="btn" onClick={()=>transfer(candidate.id,input)}>Gunakan {candidate.name}</button>)}
+    <div className="file-hint"><span>{reading?tr('Membaca file…','Reading file…'):tr('Buka atau jatuhkan satu file teks UTF-8, maksimum 5 MiB. Input tidak disimpan sebagai draft.','Open or drop one UTF-8 text file up to 5 MiB. No draft is saved.')}</span><span role="status">{notice}</span></div>
+    {onOpenWith&&suggestions.length>0&&<div className="editor-actions workspace-flow" role="group" aria-label={tr('Saran format','Suggested formats')}>
+      <span>{suggestions.length>1?tr('Beberapa kemungkinan format:','Possible formats:'):tr('Kemungkinan format:','Possible format:')}</span>
+      {suggestions.map(candidate=>candidate.id===tool.id?<span key={candidate.id}>{term(candidate.name)} ({tr('aktif','active')})</span>:<button key={candidate.id} className="btn" onClick={()=>transfer(candidate.id,input)}>{tr('Gunakan','Use')} {term(candidate.name)}</button>)}
     </div>}
     {fileError&&<p role="alert" className="file-error">{fileError}</p>}
     {flowNotice&&<p role="status" className="file-hint">{flowNotice}</p>}
     <div className={'workspace-panes grid min-h-0 flex-1 gap-3 p-3'+(dragging?' is-dragging':'')} style={{'--input-width':`${split}%`} as CSSProperties} onDragEnter={event=>{if(event.dataTransfer.types.includes('Files')){event.preventDefault();dragDepth.current++;setDragging(true)}}} onDragOver={event=>{if(event.dataTransfer.types.includes('Files')){event.preventDefault();event.dataTransfer.dropEffect='copy'}}} onDragLeave={()=>{dragDepth.current=Math.max(0,dragDepth.current-1);if(!dragDepth.current)setDragging(false)}} onDrop={drop}>
-      <div className="pane"><div className="bar"><label htmlFor="workspace-input">Input</label><span>{lines} baris, {bytes} byte</span></div>
-        {tool.id==='wa'&&<div role="group" aria-label="Format teks WhatsApp" className="wa-toolbar">{([['bold','Tebal'],['italic','Miring'],['strike','Coret'],['mono','Monospace'],['quote','Kutipan']] as const).map(([kind,label])=><button key={kind} className="btn" onClick={()=>mark(kind)}>{label}</button>)}</div>}
+      <div className="pane"><div className="bar"><label htmlFor="workspace-input">Input</label><span>{lines} {tr('baris',lines===1?'line':'lines')}, {bytes} {tr('byte',bytes===1?'byte':'bytes')}</span></div>
+        {tool.id==='wa'&&<div role="group" aria-label="Format teks WhatsApp" className="wa-toolbar">{([['bold',tr('Tebal','Bold')],['italic',tr('Miring','Italic')],['strike',tr('Coret','Strikethrough')],['mono','Monospace'],['quote',tr('Kutipan','Quote')]] as const).map(([kind,label])=><button key={kind} className="btn" onClick={()=>mark(kind)}>{label}</button>)}</div>}
         <div className="flex min-h-0 flex-1">{!wrap&&<pre ref={gutter} aria-hidden className="workspace-gutter select-none overflow-hidden border-r border-line px-2 py-3 text-right font-mono text-[13px] leading-6">{lineNumbers}</pre>}
-          <textarea ref={textarea} id="workspace-input" aria-label="Input" aria-invalid={Boolean(issue&&!loadFailed)} aria-describedby={issue?'input-error':undefined} wrap={wrap?'soft':'off'} spellCheck={false} placeholder="Tempel atau ketik di sini" className={body+' min-w-0 resize-none'+(wrap?' whitespace-pre-wrap break-words':' whitespace-pre')} value={input}
+          <textarea ref={textarea} id="workspace-input" aria-label="Input" aria-invalid={Boolean(issue&&!loadFailed)} aria-describedby={issue?'input-error':undefined} wrap={wrap?'soft':'off'} spellCheck={false} placeholder={tr('Tempel atau ketik di sini','Paste or type here')} className={body+' min-w-0 resize-none'+(wrap?' whitespace-pre-wrap break-words':' whitespace-pre')} value={input}
             onBeforeInput={()=>{beforeEdit.current=snapshot()}}
             onPointerDown={editorHistory.breakGroup}
             onBlur={()=>{beforeEdit.current=null;editorHistory.breakGroup()}}
@@ -344,20 +353,20 @@ export function Workspace({tool,fav,toggle,onDirtyChange,controls,initialInput,o
               }
             }} onScroll={event=>{if(gutter.current)gutter.current.scrollTop=event.currentTarget.scrollTop}}/>
         </div></div>
-      <div className="pane" aria-busy={busy}><div className="bar"><span>Hasil</span><span role="status" className="workspace-status">{busy?'Memproses input…':issue?(loadFailed?'Modul gagal dimuat':'Input tidak valid'):result?.cancelled?'Proses dibatalkan':out?'Siap':''}</span></div>
-        <div className="editor-actions workspace-flow" role="group" aria-label="Alur hasil">
+      <div className="pane" aria-busy={busy}><div className="bar"><span>{tr('Hasil','Output')}</span><span role="status" className="workspace-status">{busy?tr('Memproses input…','Processing…'):issue?(loadFailed?tr('Modul gagal dimuat','Could not load module'):tr('Input tidak valid','Invalid input')):result?.cancelled?tr('Proses dibatalkan','Processing cancelled'):out?tr('Siap','Ready'):''}</span></div>
+        <div className="editor-actions workspace-flow" role="group" aria-label={tr('Alur hasil','Output actions')}>
           {onOpenWith&&destinations.length>0&&<details className="result-destinations">
-            <summary className="btn">Buka hasil dengan…</summary>
-            <div role="group" aria-label="Tujuan hasil">
+            <summary className="btn">{tr('Buka hasil dengan…','Open output with…')}</summary>
+            <div role="group" aria-label={tr('Tujuan hasil','Destination tools')}>
               {destinations.map(candidate=><button className="btn" key={candidate.id} disabled={!ready||blocksTransfer} onClick={()=>{
                 if(ready&&!blocksTransfer)transfer(candidate.id,exportText)
-              }}>{candidate.name}</button>)}
-              {blocksTransfer&&<p>Perbaiki kunci duplikat sebelum meneruskan hasil.</p>}
+              }}>{term(candidate.name)}</button>)}
+              {blocksTransfer&&<p>{tr('Perbaiki kunci duplikat sebelum meneruskan hasil.','Fix duplicate keys before sending the result.')}</p>}
             </div>
           </details>}
-          <button ref={compareButton} className="btn" onClick={openComparison} disabled={!ready}>Bandingkan</button>
+          <button ref={compareButton} className="btn" onClick={openComparison} disabled={!ready}>{tr('Bandingkan','Compare')}</button>
         </div>
-        {busy?<p className={body+' text-muted'}>Menyiapkan hasil. Input tetap bisa diedit.</p>:issue?<div id="input-error" role="alert" className="workspace-error input-error"><p>{issue.message}</p>{loadFailed&&<p>Salin atau simpan input, lalu <a href={location.href} target="_blank" rel="noopener">buka ulang di tab baru</a>. Tab ini tetap terbuka.</p>}{issue.line!==undefined&&<p>Baris {issue.line}, kolom {issue.column}</p>}{issue.offset!==undefined&&<button className="btn" onClick={locate}>Temukan error di input</button>}</div>:result?.cancelled?<p role="status" className={body+' text-muted'}>Proses dibatalkan. Input tetap tersedia; ubah input untuk mencoba lagi.</p>:!out?<p className={body+' text-muted'}>Hasil muncul di sini.</p>:<>{warning&&<p role="status" className="file-hint">{warning}</p>}{tool.id==='html'&&<label className="file-hint"><input type="checkbox" checked={htmlScripts} onChange={event=>setHtmlScripts(event.target.checked)}/>Jalankan JavaScript. Aktifkan hanya untuk HTML yang dipercaya: skrip dapat menavigasi pratinjau ke situs lain.</label>}{tool.view?(htmlScripts&&tool.id==='html'?<iframe key="scripts" onLoad={event=>runPreview(event.currentTarget)} width="640" height="480" title="Pratinjau" referrerPolicy="no-referrer" src="/preview/" className="workspace-preview min-h-0 w-full flex-1"/>:<iframe key="static" width="640" height="480" title="Pratinjau" sandbox="" referrerPolicy="no-referrer" srcDoc={htmlPreviewDocument(staticPreviewMarkup(out))} className="workspace-preview min-h-0 w-full flex-1"/>):<pre aria-label="Hasil teks" className={body+' whitespace-pre-wrap break-words'}>{out}</pre>}</>}
+        {busy?<p className={body+' text-muted'}>{tr('Menyiapkan hasil. Input tetap bisa diedit.','Preparing output. You can keep editing.')}</p>:issue?<div id="input-error" role="alert" className="workspace-error input-error"><p>{issue.message}</p>{loadFailed&&<p>{tr('Salin atau simpan input, lalu ','Copy or save the input, then ')}<a href={location.href} target="_blank" rel="noopener">{tr('buka ulang di tab baru','reopen in a new tab')}</a>{tr('. Tab ini tetap terbuka.','. This tab will stay open.')}</p>}{issue.line!==undefined&&<p>Baris {issue.line}, kolom {issue.column}</p>}{issue.offset!==undefined&&<button className="btn" onClick={locate}>{tr('Temukan error di input','Locate error in input')}</button>}</div>:result?.cancelled?<p role="status" className={body+' text-muted'}>{tr('Proses dibatalkan. Input tetap tersedia; ubah input untuk mencoba lagi.','Processing cancelled. Edit the input to try again.')}</p>:!out?<p className={body+' text-muted'}>{tr('Hasil muncul di sini.','Output appears here.')}</p>:<>{warning&&<p role="status" className="file-hint">{warning}</p>}{tool.id==='html'&&<label className="file-hint"><input type="checkbox" checked={htmlScripts} onChange={event=>setHtmlScripts(event.target.checked)}/>{tr('Jalankan JavaScript. Aktifkan hanya untuk HTML yang dipercaya: skrip dapat menavigasi pratinjau ke situs lain.','Run JavaScript. Only enable it for trusted HTML. Scripts can navigate the preview to another site.')}</label>}{tool.view?(htmlScripts&&tool.id==='html'?<iframe key="scripts" onLoad={event=>runPreview(event.currentTarget)} width="640" height="480" title="Pratinjau" referrerPolicy="no-referrer" src="/preview/" className="workspace-preview min-h-0 w-full flex-1"/>:<iframe key="static" width="640" height="480" title="Pratinjau" sandbox="" referrerPolicy="no-referrer" srcDoc={htmlPreviewDocument(staticPreviewMarkup(out))} className="workspace-preview min-h-0 w-full flex-1"/>):<pre aria-label={tr('Hasil teks','Text output')} className={body+' whitespace-pre-wrap break-words'}>{out}</pre>}</>}
       </div>
     </div>
     <dialog ref={compareDialog} className="tool-dialog replace-dialog workspace-comparison" aria-labelledby="comparison-title" onClose={()=>{
@@ -366,19 +375,19 @@ export function Workspace({tool,fav,toggle,onDirtyChange,controls,initialInput,o
       if(compareButton.current?.disabled)textarea.current?.focus({preventScroll:true})
       else compareButton.current?.focus({preventScroll:true})
     }}>
-      <div className="dialog-heading"><h2 id="comparison-title">Perbandingan teks</h2><button className="btn" onClick={()=>compareDialog.current?.close()}>Tutup perbandingan</button></div>
-      <p>Bandingkan input dengan teks yang disalin atau diunduh, bukan kesetaraan maknanya. Baris hilang ditandai dengan − dan baris baru dengan +.</p>
-      {comparison?.source!==result?<p role="status">Membandingkan teks…</p>:comparison?.error?<p role="alert">{comparison.error}</p>:comparison?.text?<pre tabIndex={0} aria-label="Perbedaan teks">{comparison.text}</pre>:<p role="status">Input dan hasil sama persis sebagai teks.</p>}
+      <div className="dialog-heading"><h2 id="comparison-title">{tr('Perbandingan teks','Text comparison')}</h2><button className="btn" onClick={()=>compareDialog.current?.close()}>{tr('Tutup perbandingan','Close comparison')}</button></div>
+      <p>{tr('Bandingkan input dengan teks yang disalin atau diunduh, bukan kesetaraan maknanya. Baris hilang ditandai dengan − dan baris baru dengan +.','Compare the input with the exact text copied or downloaded. Removed lines start with − and added lines with +.')}</p>
+      {comparison?.source!==result?<p role="status">{tr('Membandingkan teks…','Comparing text…')}</p>:comparison?.error?<p role="alert">{comparison.error}</p>:comparison?.text?<pre tabIndex={0} aria-label="Perbedaan teks">{comparison.text}</pre>:<p role="status">{tr('Input dan hasil sama persis sebagai teks.','Input and output are identical.')}</p>}
     </dialog>
     <dialog ref={findDialog} className="tool-dialog replace-dialog editor-find" aria-labelledby="editor-find-title" onClose={()=>selectInput(findSelection.current)}>
-      <div className="dialog-heading"><h2 id="editor-find-title">Cari dan ganti</h2><button className="btn" onClick={()=>findDialog.current?.close()}>Tutup pencarian</button></div>
+      <div className="dialog-heading"><h2 id="editor-find-title">{tr('Cari dan ganti','Find and replace')}</h2><button className="btn" onClick={()=>findDialog.current?.close()}>{tr('Tutup pencarian','Close search')}</button></div>
       <form onSubmit={event=>{event.preventDefault();findNext()}}>
-        <label>Cari teks<input ref={findField} value={query} onChange={event=>{setQuery(event.target.value);setFindNotice('')}}/></label>
-        <label>Ganti dengan<input value={replacement} onChange={event=>setReplacement(event.target.value)}/></label>
+        <label>{tr('Cari teks','Find text')}<input ref={findField} value={query} onChange={event=>{setQuery(event.target.value);setFindNotice('')}}/></label>
+        <label>{tr('Ganti dengan','Replace with')}<input value={replacement} onChange={event=>setReplacement(event.target.value)}/></label>
         <p role="status">{findNotice}</p>
-        <div className="editor-actions"><button type="submit" className="btn" disabled={!query}>Cari berikutnya</button><button type="button" className="btn" disabled={!query} onClick={()=>replace(false)}>Ganti satu</button><button type="button" className="btn" disabled={!query} onClick={()=>replace(true)}>Ganti semua</button></div>
+        <div className="editor-actions"><button type="submit" className="btn" disabled={!query}>{tr('Cari berikutnya','Find next')}</button><button type="button" className="btn" disabled={!query} onClick={()=>replace(false)}>{tr('Ganti satu','Replace')}</button><button type="button" className="btn" disabled={!query} onClick={()=>replace(true)}>{tr('Ganti semua','Replace all')}</button></div>
       </form>
     </dialog>
-    <dialog ref={confirm} className="tool-dialog replace-dialog" aria-labelledby="replace-title" onCancel={()=>setPending(null)} onClose={()=>setPending(null)}><h2 id="replace-title">Ganti input yang sudah diedit?</h2><p>File <strong>{pending?.name}</strong> akan mengganti input saat ini. Input sebelumnya akan hilang.</p><div><button className="btn" autoFocus onClick={()=>{confirm.current?.close();setPending(null)}}>Batal</button><button className="btn primary" onClick={()=>{if(pending)applyFile(pending.text,pending.name);confirm.current?.close();setPending(null)}}>Ganti input</button></div></dialog>
+    <dialog ref={confirm} className="tool-dialog replace-dialog" aria-labelledby="replace-title" onCancel={()=>setPending(null)} onClose={()=>setPending(null)}><h2 id="replace-title">{tr('Ganti input yang sudah diedit?','Replace edited input?')}</h2><p>File <strong>{pending?.name}</strong>{tr(' akan mengganti input saat ini. Input sebelumnya akan hilang.',' will replace the current input. Previous input will be lost.')}</p><div><button className="btn" autoFocus onClick={()=>{confirm.current?.close();setPending(null)}}>{tr('Batal','Cancel')}</button><button className="btn primary" onClick={()=>{if(pending)applyFile(pending.text,pending.name);confirm.current?.close();setPending(null)}}>{tr('Ganti input','Replace input')}</button></div></dialog>
   </main>
 }

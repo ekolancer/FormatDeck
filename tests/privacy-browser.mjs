@@ -1,3 +1,4 @@
+import {checkDocuments} from './documents-browser.mjs'
 import assert from 'node:assert/strict'
 import {gzipSync} from 'node:zlib'
 import {readFile} from 'node:fs/promises'
@@ -147,7 +148,7 @@ try{
   assert.deepEqual(errors,[])
   assert.deepEqual(unexpected,[])
   console.log(`PASS (${target?.origin??'local build'}): CSP, local assets, preview isolation and opt-in, copy/download, parsers, and workers.`)
-  if(!target){await checkRendering(browser,origin);await checkEditor(browser,origin);await checkWorkflow(browser,origin);await checkAnalysis(browser,origin);await checkCatalog(browser,origin)}
+  if(!target){await checkRendering(browser,origin);await checkEditor(browser,origin);await checkWorkflow(browser,origin);await checkAnalysis(browser,origin);await checkCatalog(browser,origin);await checkDocuments(browser,origin)}
 }finally{
   await browser?.close()
   if(host)await new Promise((resolve,reject)=>host.httpServer.close(error=>error?reject(error):resolve()))

@@ -15,7 +15,7 @@ Pertahankan arsitektur statis, 33 tool, navigasi hash, impor UTF-8 hingga 5 MiB,
 | 5. Editor | P1 | Status pemrosesan tahap 2 | Pengeditan tanpa kehilangan input |
 | 6. Alur antartool | P2 | Tahap 1 dan 5 | Saran format, transfer hasil, dan perbandingan |
 | 7. Perluasan tool | P2 | Persetujuan produk dan tahap 1 | Konversi dan visualisasi tambahan |
-| 8. Offline dan lintas perangkat | P3 | Keputusan produk terpisah | Studi kebutuhan, bukan komitmen implementasi |
+| 8. Offline dan lintas perangkat | P3 | Keputusan produk terpisah | Offline opsional tersedia. Sinkronisasi di luar cakupan. |
 
 Tahap 2–4 bisa berjalan paralel setelah tes dasar tersedia. Sebelum rilis, uji kebijakan keamanan tahap 3 bersama worker tahap 2 dan pemuatan modul tahap 4. Pisahkan perubahan menjadi PR kecil agar setiap perbaikan bisa dirilis atau dibatalkan sendiri.
 
@@ -100,7 +100,7 @@ Pengukuran lokal `/#json`: median lima cold load dengan Chromium 161, viewport 1
 
 ## 8. Offline dan lintas perangkat
 
-Evaluasi cache aset aplikasi saja, pembaruan versi dan pemulihan cache. Jangan cache dokumen pengguna. Sinkronisasi akun atau dokumen perlu keputusan arsitektur dan privasi terpisah; tidak termasuk rilis ini.
+Mode offline menyimpan aset publik dari daftar build berversi. Tes Chromium memeriksa isi cache, pemrosesan JSON besar tanpa koneksi serta penghapusan cache. Sinkronisasi akun atau dokumen perlu keputusan arsitektur dan privasi terpisah; tidak termasuk rilis ini.
 
 ## Checklist setiap rilis
 
@@ -122,3 +122,10 @@ Pada Chromium 156 dengan input JSON sintetis 70.000 karakter, skrip worker dan i
 | Editor JSON | 97 | 100 | 2,1 dtk | 180 ms | 0 |
 
 Tools mendapat 90 saat CPU dipakai bersama dan 99 saat diuji ulang sendiri. Angka ini merupakan simulasi lokal. INP pengguna nyata, perangkat fisik, dan pemeriksaan manual pembaca layar masih perlu diverifikasi.
+
+## Sprint 3 — alur dokumen
+
+- Tab per tool memisahkan input, pengaturan dan riwayat tanpa menyimpan draf ke disk.
+- Palet mendukung navigasi panah, pilihan bahasa Indonesia atau Inggris, dan mode offline opsional. Kontrol tab juga tersedia melalui pintasan.
+- Saran tambahan mencakup Mermaid, .env, timestamp Unix, JWT dan CIDR IPv4. Deteksi hanya mengusulkan tool. Pengguna tetap memilih sebelum data diproses oleh tool lain.
+- Lihat [petunjuk penggunaan](README.md#tab-bahasa-dan-pintasan) serta [pengujian dokumen](tests/documents-browser.mjs).
